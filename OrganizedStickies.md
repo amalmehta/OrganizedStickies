@@ -489,7 +489,8 @@ DEFINITIONS AND DEFERRED:
   at most one blank line in a row, none at the start or end.
 - Card size: how much of its note a card shows, from about three lines (64 points)
   to all of it. The usual preview is 8 lines and 2 pictures, each at most 180
-  points tall.
+  points tall. A whole note (Show Whole Note, or dragged past the end) stays
+  whole, open or closed, until Shrink Note.
 - Smart sort suggestion: for each Inbox note, score every user folder by word
   overlap (TF-IDF cosine; TF-IDF weights words that are common in this note
   but rare overall) plus meaning similarity (on-device sentence vectors).
@@ -612,3 +613,4 @@ CHANGELOG:
 - 2026-10-31 — v1.3.1: the Inbox offers to import Apple Stickies, also in the File menu; import says what to do while macOS asks and when it refuses, with Ask Again; a blank Sticky comes across once it has words; the first-run screen no longer pushes the sidebar and board off screen
 - 2026-11-09 — updated the meta-instructions to the current meta doc
 - 2026-11-30 — v1.4: paste pictures into notes and resize them by dragging a corner; pasted text arrives clean; drag a card's bottom edge to show more or less; the open note grows with its text; ⌘+ / ⌘− change text size
+- 2026-12-01 — v1.4.1: Show Whole Note stays whole (while editing too) until Shrink Note

@@ -30,7 +30,7 @@ open "/Applications/Organized Stickies.app" --args -demo -unsorted
 | Paste a picture | With a note open, **⌘V** a screenshot or a copied picture, or drag picture files in from Finder. It goes on its own line where the cursor is, as wide as the card (or its real size, if smaller). |
 | Resize a picture | Hover it and drag the dot at its bottom-right corner; near the card's edge it snaps to full width. Or right-click it: **Small**, **Medium**, **Full Width**, **Copy Picture**, **Show in Finder**, **Remove Picture**. **⌘Z** undoes a resize. |
 | Paste text | **⌘V** pastes words only: fonts, colors and sizes are dropped, bullets become "- ", and runs of blank lines shrink to one. |
-| Card size | Drag a card's bottom edge to show more or less of the note, from about three lines to all of it. Drag past the end to always show the whole note. Double-click the edge, or right-click › **Usual Card Size**, to go back. The open note grows with its text and pictures, then scrolls. |
+| Card size | Drag a card's bottom edge to show more or less of the note, from about three lines to all of it; double-click the edge to go back. Right-click › **Show Whole Note** (or drag past the end) keeps the whole note showing, while you edit it and after a restart, until you right-click › **Shrink Note**. The open note grows with its text and pictures; a whole note never scrolls inside its card, and the board follows as you type. |
 | Text size | **⌘+** (**⌘=**) bigger, **⌘−** smaller, **⌘0** back to the default. The same setting as Settings › Text size. |
 | Stop editing | **Esc**, or click empty board space. A blank note disappears by itself. |
 | Edit a note | Click it, or select it with the arrow keys and press **Return**. |
@@ -84,5 +84,5 @@ Things tests can't judge. Check these after any visible change:
 - [ ] **Pictures**: ⌘⇧⌃4 a screenshot, then ⌘V into an open note: it appears at once, on its own line. Drag the corner: it follows the hand with no lag and snaps to full width near the edge. A pasted photo from Photos, a picture copied in Safari, and a PNG dragged from Finder all work. Scrolling a folder with a dozen picture notes stays smooth.
 - [ ] **Pasted text**: copy a styled paragraph from a web page and a bulleted list from Pages or Word: they arrive plain, with "- " bullets and no stray blank lines. A table copied from Numbers or Excel arrives as text, not a picture of the table.
 - [ ] **Other Markdown apps**: open a note with a picture in Obsidian or VS Code's preview: the picture shows, at its set width.
-- [ ] **Card size**: dragging a card's bottom edge feels direct, and the cards below move smoothly. In light and dark mode, the fade at a cut card's bottom matches the card.
+- [ ] **Card size**: dragging a card's bottom edge feels direct, and the cards below move smoothly. A whole note stays whole until Shrink Note, and typing at its end keeps the line on screen. In light and dark mode, the fade at a cut card's bottom matches the card.
 - [ ] **Quit mid-typing** (⌘Q right after typing): reopen, and the text is there.
