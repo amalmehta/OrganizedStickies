@@ -22,7 +22,12 @@ final class Board {
         // Typing undo belongs to the editor that's closing.
         didSet { if editingNoteID != oldValue { textUndo.removeAllActions() } }
     }
-    var searchText = ""
+    /// The note shown full screen (right-click › Full Screen), if any.
+    private(set) var fullScreenNoteID: Note.ID?
+    var searchText = "" {
+        // Searching from the toolbar over a full-screen note shows the results.
+        didSet { if !searchText.isEmpty, fullScreenNoteID != nil { closeFullScreen() } }
+    }
     var importStatus: ImportStatus?
     private(set) var suggestions: [Note.ID: SortOutcome] = [:]
     private(set) var isSorting = false
@@ -191,6 +196,7 @@ final class Board {
     // MARK: Notes
 
     func newNote(text: String = "") {
+        closeFullScreen()
         searchText = ""
         guard var folder = selectedFolder else { return }
         if folder.kind == .archive { folder = library.inbox; selectedFolderID = folder.id }
@@ -275,11 +281,27 @@ final class Board {
         if library.note(id) == nil {
             apply(discard)
             if selectedNoteID == id { selectedNoteID = nil }
+            if fullScreenNoteID == id { fullScreenNoteID = nil }
         }
+    }
+
+    /// Shows one note over the whole screen, for reading; Edit is a click away.
+    func showFullScreen(_ id: Note.ID) {
+        if editingNoteID != nil { endEditing() }
+        guard library.note(id) != nil else { return }
+        selectedNoteID = id
+        fullScreenNoteID = id
+    }
+
+    func closeFullScreen() {
+        guard let id = fullScreenNoteID else { return }
+        if editingNoteID == id { endEditing() }
+        fullScreenNoteID = nil
     }
 
     func delete(_ id: Note.ID) {
         if editingNoteID == id { editingNoteID = nil }
+        if fullScreenNoteID == id { fullScreenNoteID = nil }
         saveTasks[id]?.cancel()
         let neighbor = neighbor(of: id)
         apply(library.persist(id))

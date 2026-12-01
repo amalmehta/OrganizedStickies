@@ -78,3 +78,14 @@
    → Committed v1.4, pushed the branch and opened a pull request into main.
 3. "in \"show whole note\" it should open and stay persistently open until you click \"shrink note\""
    → v1.4.1: a whole note keeps no drag edge, so a stray click can't shrink it; opening it shows all of it instead of a 560-point scrolling box, and the board follows the caret as it grows; the menu offers Shrink Note (renamed from Usual Card Size). A UI test opens, types at the end, restarts and shrinks it.
+
+## 2026-12-01 — Full Screen for one note
+
+1. "OrganizedStickies: update this existing project. It's already built, so change what's here rather than starting it again. What I want changed, in my words: there should be a “full screen” option for each sticky note. like right click, full screen and it covers the whole screen and shows all the multi-modal data How to go about it: Read OrganizedStickies.md and follow its META-INSTRUCTIONS, then the README and docs, and work the way the project already does. Edit what's here in place. Before rewriting a file wholesale or deleting anything, show me what would change and wait for my yes. Keep the README and docs in step with what changes, and add a CHANGELOG line if the project keeps one."
+   → Asked first. Picked: the whole screen, reading first with Edit a click away, nothing but the note; skipped the question on what Full Screen does that Show Whole Note doesn't. Built it as the Mac's full screen with the note on top, and a UI test.
+2. "where is the show whole note?"
+   → Right-click a card › Show Whole Note (Shrink Note once it's whole), or drag the bottom edge past the end.
+3. "*by full-screen it should be full screen in the app, not the mac"
+   → Took out the Mac full screen: the note now fills the app's window, which stays where it is. Hiding the toolbar over it didn't hold (SwiftUI puts it back), so New Note and search there close the note first. The Mac full-screen test runs had left a broken saved window (89,944 points wide) that macOS restored at each launch, shared with the installed app; later runs replaced it with a normal one. Briefly blamed the app's own sizing, until a trace showed macOS's window restoration doing it, and took that change back out. The UI test covers opening, the picture's real size, editing in place, Esc twice, ⇧⌘F and New Note.
+4. "ok, let me know when it's installed"
+   → Ran every test: 22 of 22 UI tests pass (three needed a second run alone, as the docs warn), and 91 of 92 unit tests (the known `readsRtfdNotesAsPlainText` date failure). Installed 1.5 and opened it.

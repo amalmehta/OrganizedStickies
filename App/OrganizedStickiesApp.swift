@@ -186,6 +186,12 @@ struct BoardCommands: Commands {
                 .disabled(board.selectedNoteID == nil || board.editingNoteID != nil)
             Button("Done Editing") { board.endEditing() }
                 .disabled(board.editingNoteID == nil)
+            Button(board.fullScreenNoteID == nil ? "Full Screen" : "Exit Full Screen") {
+                if board.fullScreenNoteID != nil { board.closeFullScreen() }
+                else if let id = board.selectedNoteID ?? board.editingNoteID { board.showFullScreen(id) }
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
+            .disabled(board.fullScreenNoteID == nil && board.selectedNoteID == nil && board.editingNoteID == nil)
             Divider()
             Button("Accept Suggestion") { if let id = board.selectedNoteID { board.acceptSuggestion(id) } }
                 .keyboardShortcut("y", modifiers: [.command])

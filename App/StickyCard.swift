@@ -19,7 +19,9 @@ struct StickyCard: View {
     @State private var dragHeight: CGFloat?
     @State private var dragStart: CGFloat?
 
-    private var isEditing: Bool { board.editingNoteID == note.id }
+    /// Open on this card. A note being edited full screen stays closed here,
+    /// so only one editor holds its text.
+    private var isEditing: Bool { board.editingNoteID == note.id && board.fullScreenNoteID != note.id }
     private var isSelected: Bool { board.selectedNoteID == note.id }
     /// Set from Show Whole Note (or by dragging past the end). It stays that
     /// way, while editing too, until Shrink Note.
@@ -67,6 +69,7 @@ struct StickyCard: View {
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
         .accessibilityAction(named: "Edit") { board.beginEditing(note.id) }
+        .accessibilityAction(named: "Full screen") { board.showFullScreen(note.id) }
         .accessibilityActions {
             if case let .suggest(name, _, _)? = board.suggestion(for: note) {
                 Button("Move to \(name)") { board.acceptSuggestion(note.id) }
@@ -264,6 +267,7 @@ struct StickyCard: View {
     @ViewBuilder
     private var menu: some View {
         Button("Edit") { board.beginEditing(note.id) }
+        Button("Full Screen") { board.showFullScreen(note.id) }
         Menu("Move To") {
             ForEach(board.library.folders.filter { $0.id != folder.id }) { f in
                 Button(f.name) { board.move(note.id, to: f.id) }
