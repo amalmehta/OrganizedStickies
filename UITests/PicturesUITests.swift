@@ -152,21 +152,86 @@ final class PicturesUITests: XCTestCase {
         let shortHeight = card.frame.height
         RunLoop.current.run(until: .now.addingTimeInterval(0.5))
         shot("7-card-usual")
+        func edge() -> XCUICoordinate {
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -3))
+        }
 
-        let edge = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -3))
-        edge.press(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: 600)))
+        // A little taller: part of the note, saved in the index, not the note.
+        edge().press(forDuration: 0.2, thenDragTo: edge().withOffset(CGVector(dx: 0, dy: 80)))
         RunLoop.current.run(until: .now.addingTimeInterval(0.8))
-        shot("8-card-dragged")
-        XCTAssertGreaterThan(card.frame.height, shortHeight + 100)
-        // Saved in the index, not the note.
+        let partHeight = card.frame.height
+        XCTAssertGreaterThan(partHeight, shortHeight + 50)
         let index = try String(contentsOf: root.appendingPathComponent(".organizedstickies.json"), encoding: .utf8)
         XCTAssertTrue(index.contains("\"heights\""), index)
         XCTAssertNotNil(waitForFile("Long note.md", containing: "line 20"))
         XCTAssertFalse(try String(contentsOf: root.appendingPathComponent("Inbox/Long note.md"), encoding: .utf8).contains("height"))
 
         // Double-click the edge: back to the usual size.
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -3)).doubleClick()
+        edge().doubleClick()
         RunLoop.current.run(until: .now.addingTimeInterval(0.8))
         XCTAssertEqual(card.frame.height, shortHeight, accuracy: 4)
+
+        // Dragged past the end: the whole note, which stays whole.
+        edge().press(forDuration: 0.2, thenDragTo: edge().withOffset(CGVector(dx: 0, dy: 600)))
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        shot("8-card-dragged")
+        let wholeHeight = card.frame.height
+        XCTAssertGreaterThan(wholeHeight, partHeight + 50)
+        card.rightClick()
+        XCTAssertTrue(app.menuItems["Shrink Note"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.menuItems["Show Whole Note"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        // Shrink Note brings it back.
+        card.rightClick()
+        app.menuItems["Shrink Note"].click()
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        XCTAssertEqual(card.frame.height, shortHeight, accuracy: 4)
+    }
+
+    func testShowWholeNoteStaysOpenUntilShrink() throws {
+        app.buttons["newNoteButton"].click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.typeText((["Trip plan"] + (1...40).map { "step \($0)" }).joined(separator: "\n"))
+        editor.typeKey(.escape, modifierFlags: [])
+        let card = note("Trip plan")
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let shortHeight = card.frame.height
+
+        card.rightClick()
+        app.menuItems["Show Whole Note"].click()
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        let wholeHeight = card.frame.height
+        XCTAssertGreaterThan(wholeHeight, shortHeight + 300)
+
+        // Opening it keeps it whole. (It's taller than the window now, so click near its top.)
+        card.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 30)).click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        RunLoop.current.run(until: .now.addingTimeInterval(0.6))
+        shot("9-whole-note-open")
+        // Open, it's still the whole note: taller than the 560-point cap, no scrolling.
+        XCTAssertGreaterThan(editor.frame.height, 600)
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText("\nstep 41")
+        RunLoop.current.run(until: .now.addingTimeInterval(0.5))
+        shot("9b-typed-at-the-end")
+        editor.typeKey(.escape, modifierFlags: [])
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        XCTAssertGreaterThanOrEqual(card.frame.height, wholeHeight)
+
+        // Still whole after a fresh start.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        XCTAssertGreaterThanOrEqual(card.frame.height, wholeHeight)
+
+        card.rightClick()
+        XCTAssertFalse(app.menuItems["Show Whole Note"].exists)
+        app.menuItems["Shrink Note"].click()
+        RunLoop.current.run(until: .now.addingTimeInterval(0.8))
+        shot("10-shrunk")
+        // The usual preview again (it may have gained a footer row since the restart).
+        XCTAssertLessThan(card.frame.height, shortHeight + 60)
     }
 }

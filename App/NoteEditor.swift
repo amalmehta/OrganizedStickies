@@ -49,7 +49,7 @@ struct NoteEditor: NSViewRepresentable {
         tv.scale = scale
         tv.load(text)
 
-        let scroll = NSScrollView()
+        let scroll = NoteScrollView()
         scroll.documentView = tv
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -84,6 +84,10 @@ struct NoteEditor: NSViewRepresentable {
             guard let tv = notification.object as? NoteTextView else { return }
             tv.owner?.onChange(tv.markdown())
             tv.reportHeight()
+            // A whole-note card doesn't scroll itself, so the board follows the
+            // caret: now, and again once the card has grown (NoteScrollView).
+            tv.wantsReveal = true
+            DispatchQueue.main.async { [weak tv] in tv?.revealCaret() }
         }
 
         func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
@@ -171,11 +175,26 @@ final class NoteImageCell: NSTextAttachmentCell {
     }
 }
 
+/// Tells the text view when the card has grown around it, so the board can
+/// follow the caret down a whole-note card.
+final class NoteScrollView: NSScrollView {
+    override func setFrameSize(_ newSize: NSSize) {
+        let grew = newSize.height > frame.height
+        super.setFrameSize(newSize)
+        if grew, let tv = documentView as? NoteTextView, tv.wantsReveal {
+            tv.wantsReveal = false
+            DispatchQueue.main.async { [weak tv] in tv?.revealCaret() }
+        }
+    }
+}
+
 final class NoteTextView: NSTextView {
     var owner: NoteEditor?
     var scale: Double = 1
     private var hovered: Int?
     private var lastHeight: CGFloat = 0
+    /// Typed since the card last grew: when it grows, show the caret.
+    var wantsReveal = false
     private static let handle: CGFloat = 14
 
     var baseAttributes: [NSAttributedString.Key: Any] {
@@ -509,6 +528,37 @@ final class NoteTextView: NSTextView {
         let widthChanged = newSize.width != frame.width
         super.setFrameSize(newSize)
         if widthChanged { reportHeight() }
+    }
+
+    /// Scrolls whatever holds the editor (its own scroll view, then the board)
+    /// so the caret's line shows.
+    func revealCaret() {
+        guard let lm = layoutManager, let tc = textContainer, window != nil else { return }
+        lm.ensureLayout(for: tc)
+        let text = string as NSString
+        let loc = selectedRange().location
+        // The caret's line: the extra empty line after a final return, or
+        // the line holding the character after the caret (before it, at the end).
+        var rect: NSRect
+        if text.length == 0 || (loc >= text.length && text.character(at: text.length - 1) == 10) {
+            rect = lm.extraLineFragmentRect
+        } else {
+            let glyph = lm.glyphIndexForCharacter(at: min(loc, text.length - 1))
+            rect = lm.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        }
+        rect.origin.x += textContainerOrigin.x
+        rect.origin.y += textContainerOrigin.y
+        rect = rect.insetBy(dx: 0, dy: -12)
+        scrollToVisible(rect)
+        // The note's own scroll view stops there, so ask the board's too.
+        var v = enclosingScrollView?.superview
+        while let view = v {
+            if let outer = view as? NSScrollView, let doc = outer.documentView {
+                doc.scrollToVisible(convert(rect, to: doc))
+                return
+            }
+            v = view.superview
+        }
     }
 
     override func cancelOperation(_ sender: Any?) { owner?.onEnd() }

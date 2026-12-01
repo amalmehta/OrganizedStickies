@@ -21,6 +21,9 @@ struct StickyCard: View {
 
     private var isEditing: Bool { board.editingNoteID == note.id }
     private var isSelected: Bool { board.selectedNoteID == note.id }
+    /// Set from Show Whole Note (or by dragging past the end). It stays that
+    /// way, while editing too, until Shrink Note.
+    private var isWhole: Bool { (note.cardHeight ?? 0) >= Double(Note.wholeNote) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -32,7 +35,7 @@ struct StickyCard: View {
             footer
         }
         .padding(14)
-        .overlay(alignment: .bottom) { if !isEditing { resizeEdge } }
+        .overlay(alignment: .bottom) { if !isEditing && !isWhole { resizeEdge } }
         // As tall as its text: short notes make short cards.
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
@@ -70,11 +73,8 @@ struct StickyCard: View {
                 Button("Dismiss suggestion") { board.dismissSuggestion(note.id) }
             }
             if folder.kind != .archive { Button("Archive") { board.archive(note.id) } }
-            if note.cardHeight == nil {
-                Button("Show whole note") { board.setCardHeight(note.id, Note.wholeNote) }
-            } else {
-                Button("Usual card size") { board.setCardHeight(note.id, nil) }
-            }
+            if !isWhole { Button("Show whole note") { board.setCardHeight(note.id, Note.wholeNote) } }
+            if note.cardHeight != nil { Button("Shrink note") { board.setCardHeight(note.id, nil) } }
             Button("Move to Trash") { board.delete(note.id) }
         }
         .accessibilityIdentifier("note-\(note.title)")
@@ -93,8 +93,8 @@ struct StickyCard: View {
             onEnd: { [board, id = note.id] in if board.editingNoteID == id { board.endEditing() } },
             onHeight: { editorHeight = $0 },
             addImage: { [board] in board.addImage($0) })
-            // Grows with its text and pictures, then scrolls.
-            .frame(height: min(max(editorHeight, 110 * scale), 560 * scale))
+            // Grows with its text and pictures, then scrolls; a whole note never scrolls.
+            .frame(height: isWhole ? max(editorHeight, 110 * scale) : min(max(editorHeight, 110 * scale), 560 * scale))
             .accessibilityLabel("Note text")
     }
 
@@ -182,7 +182,7 @@ struct StickyCard: View {
                         dragStart = nil
                     })
             .onTapGesture(count: 2) { board.setCardHeight(note.id, nil) }
-            .help("Drag to show more or less of this note. Double-click for the usual size.")
+            .help("Drag to show more or less of this note. Drag past the end to keep it whole. Double-click to shrink it.")
             .accessibilityHidden(true)
     }
 
@@ -276,11 +276,8 @@ struct StickyCard: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(note.text, forType: .string)
         }
-        if note.cardHeight == nil {
-            Button("Show Whole Note") { board.setCardHeight(note.id, Note.wholeNote) }
-        } else {
-            Button("Usual Card Size") { board.setCardHeight(note.id, nil) }
-        }
+        if !isWhole { Button("Show Whole Note") { board.setCardHeight(note.id, Note.wholeNote) } }
+        if note.cardHeight != nil { Button("Shrink Note") { board.setCardHeight(note.id, nil) } }
         if note.isOnDisk {
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([board.root.appendingPathComponent(folder.name).appendingPathComponent(note.fileName)])
