@@ -7,11 +7,20 @@ import StickiesCore
 /// much deeper and quieter.
 enum Theme {
     static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
+        Color(nsColor: dynamicNS(light, dark))
+    }
+
+    static func dynamicNS(_ light: UInt32, _ dark: UInt32) -> NSColor {
+        NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return NSColor(hex: isDark ? dark : light)
-        })
+        }
     }
+
+    /// The same ink and accent for AppKit views (the note editor).
+    static let inkNS = dynamicNS(0x2B2824, 0xECE7DE)
+    static let quietNS = dynamicNS(0x7A7268, 0x9C958A)
+    static let accentNS = dynamicNS(0x44679A, 0x8FA9D1)
 
     static let window = dynamic(0xF4F0E8, 0x1B1A18)
     static let sidebar = dynamic(0xEDE8DE, 0x201F1C)
@@ -53,6 +62,7 @@ enum Theme {
     static func titleFont(_ scale: Double) -> Font { .system(size: 15 * scale, weight: .semibold, design: .serif) }
     static func bodyFont(_ scale: Double) -> Font { .system(size: 13 * scale) }
     static func smallFont(_ scale: Double) -> Font { .system(size: 11 * scale) }
+    static func bodyNSFont(_ scale: Double) -> NSFont { .systemFont(ofSize: 13 * scale) }
 }
 
 extension NSColor {
@@ -74,6 +84,10 @@ enum TextSize: String, CaseIterable, Identifiable {
         case .extraLarge: 1.3
         }
     }
+    /// One step bigger or smaller, for ⌘+ and ⌘−; nil at either end.
+    var bigger: TextSize? { Self.allCases.firstIndex(of: self).flatMap { $0 + 1 < Self.allCases.count ? Self.allCases[$0 + 1] : nil } }
+    var smaller: TextSize? { Self.allCases.firstIndex(of: self).flatMap { $0 > 0 ? Self.allCases[$0 - 1] : nil } }
+
     var label: String {
         switch self {
         case .small: "Small"

@@ -22,7 +22,10 @@ public enum LibraryLoader {
         var folders: [Folder] = []
         for dir in dirs {
             let name = dir.lastPathComponent
-            let notes = try loadNotes(in: dir, order: entries[name]?.order ?? [], fm: fm)
+            var notes = try loadNotes(in: dir, order: entries[name]?.order ?? [], fm: fm)
+            if let heights = entries[name]?.heights {
+                for i in notes.indices { notes[i].cardHeight = heights[notes[i].fileName] }
+            }
             let defaultColor: FolderColor = name == Library.inboxName ? .paper : name == Library.archiveName ? .stone : .butter
             let suggestedFiles = Set(entries[name]?.suggested ?? [])
             folders.append(Folder(name: name, color: entries[name]?.color ?? defaultColor, notes: notes,

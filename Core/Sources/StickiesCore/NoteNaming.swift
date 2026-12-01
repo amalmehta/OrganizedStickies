@@ -7,9 +7,11 @@ public enum NoteNaming {
     public static let readableExtensions: Set<String> = ["md", "markdown", "txt"]
     static let maxBaseLength = 60
 
-    /// First non-empty line, without leading Markdown heading marks.
+    /// First line with words, without leading Markdown heading marks.
+    /// Picture links don't count, so a note that starts with a screenshot
+    /// is named after its first line of text.
     public static func title(from text: String) -> String {
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+        for line in NoteImages.stripped(text).split(separator: "\n", omittingEmptySubsequences: true) {
             var t = line.trimmingCharacters(in: .whitespaces)
             while t.hasPrefix("#") { t.removeFirst() }
             t = t.trimmingCharacters(in: .whitespaces)
@@ -18,11 +20,11 @@ public enum NoteNaming {
         return ""
     }
 
-    /// Text after the title line, trimmed.
+    /// Everything but the title line, trimmed. Pictures stay, wherever they are.
     public static func body(from text: String) -> String {
         var lines = text.components(separatedBy: "\n")
-        while let first = lines.first, first.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeFirst() }
-        if !lines.isEmpty { lines.removeFirst() }
+        let hasWords = { (line: String) in !NoteImages.stripped(line).trimmingCharacters(in: .whitespaces).isEmpty }
+        if let i = lines.firstIndex(where: hasWords) { lines.remove(at: i) }
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

@@ -169,6 +169,7 @@ extension EnvironmentValues {
 
 struct BoardCommands: Commands {
     let board: Board
+    @AppStorage("textSize") private var textSize: TextSize = .standard
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -206,6 +207,20 @@ struct BoardCommands: Commands {
             Button("Move to Trash") { if let id = board.selectedNoteID { board.delete(id) } }
                 .keyboardShortcut(.delete, modifiers: [.command])
                 .disabled(board.selectedNoteID == nil || board.editingNoteID != nil)
+        }
+        CommandGroup(after: .toolbar) {
+            // The same text size as Settings, a keystroke away. ⌘= is the key
+            // under + on most keyboards, so it works without Shift.
+            Button("Bigger Text") { if let b = textSize.bigger { textSize = b } }
+                .keyboardShortcut("=")
+                .disabled(textSize.bigger == nil)
+            Button("Smaller Text") { if let s = textSize.smaller { textSize = s } }
+                .keyboardShortcut("-")
+                .disabled(textSize.smaller == nil)
+            Button("Default Text Size") { textSize = .standard }
+                .keyboardShortcut("0")
+                .disabled(textSize == .standard)
+            Divider()
         }
         CommandGroup(after: .sidebar) {
             ForEach(Array(board.library.folders.prefix(9).enumerated()), id: \.element.id) { i, f in

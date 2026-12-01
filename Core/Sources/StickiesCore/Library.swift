@@ -71,8 +71,10 @@ public struct Library: Sendable, Equatable {
         LibraryIndex(
             folders: folders.map { f in
                 let suggested = f.notes.filter { $0.isOnDisk && f.suggestedNotes.contains($0.id) }.map(\.fileName)
+                let heights = Dictionary(f.notes.compactMap { n in n.isOnDisk ? n.cardHeight.map { (n.fileName, $0) } : nil },
+                                         uniquingKeysWith: { a, _ in a })
                 return .init(name: f.name, color: f.color, order: f.notes.compactMap { $0.isOnDisk ? $0.fileName : nil },
-                             suggested: suggested.isEmpty ? nil : suggested)
+                             suggested: suggested.isEmpty ? nil : suggested, heights: heights.isEmpty ? nil : heights)
             },
             importedStickies: importedStickies.sorted(),
             importOfferDismissed: importOfferDismissed ? true : nil
@@ -96,6 +98,14 @@ public struct Library: Sendable, Equatable {
         folders[l.folder].notes[l.note].text = text
         folders[l.folder].notes[l.note].modified = now
         folders[l.folder].notes[l.note].dirty = true
+    }
+
+    /// How much of a note its card shows (nil: the usual preview). Saved in
+    /// the index, so the note's own file doesn't change.
+    public mutating func setCardHeight(_ id: Note.ID, _ height: Double?) -> [DiskOp] {
+        guard let l = location(of: id), folders[l.folder].notes[l.note].cardHeight != height else { return [] }
+        folders[l.folder].notes[l.note].cardHeight = height
+        return folders[l.folder].notes[l.note].isOnDisk ? [.saveIndex(index)] : []
     }
 
     /// Write a dirty note, renaming its file if the title changed.
@@ -363,7 +373,7 @@ public struct Library: Sendable, Equatable {
             let oldNotes = Dictionary(old.notes.filter(\.isOnDisk).map { ($0.fileName.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
             let notes = out.folders[fi].notes.map { n -> Note in
                 guard let o = oldNotes[n.fileName.lowercased()] else { return n }
-                return o.dirty ? o : Note(id: o.id, fileName: n.fileName, text: n.text, modified: n.modified)
+                return o.dirty ? o : Note(id: o.id, fileName: n.fileName, text: n.text, modified: n.modified, cardHeight: n.cardHeight)
             }
             // Suggested notes by file name, since the disk copy has fresh IDs.
             let suggestedFiles = Set(out.folders[fi].notes.filter { out.folders[fi].suggestedNotes.contains($0.id) }.map { $0.fileName.lowercased() })
