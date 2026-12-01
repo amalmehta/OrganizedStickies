@@ -466,6 +466,13 @@ DESIGN DECISIONS (from the 2026-10-26 question rounds):
   arrives as clean plain text. A card's bottom edge drags to show more or less
   of its note (height only, so the columns stay neat), the open note grows with
   its text, and ⌘+ / ⌘− change the one text size.
+- Changed 2026-12-01, at my request ("a "full screen" option for each sticky note.
+  like right click, full screen and it covers the whole screen and shows all the
+  multi-modal data", then "full-screen in the app, not the mac"): right-click ›
+  Full Screen (also Space and ⇧⌘F) shows one note over the whole app window, not
+  the Mac's full screen. I picked: read first with Edit a click away, pictures at
+  their real size, and nothing but the note (title, text, pictures). Esc steps
+  back one level.
 - Delivery: local build for macOS 26 or later, signed for this Mac only, in
   /Applications. Code goes to a public GitHub repo, amalmehta/OrganizedStickies.
 - Measured on my real Apple Stickies (word counts only, no text read): 25 notes,
@@ -491,6 +498,10 @@ DEFINITIONS AND DEFERRED:
   to all of it. The usual preview is 8 lines and 2 pictures, each at most 180
   points tall. A whole note (Show Whole Note, or dragged past the end) stays
   whole, open or closed, until Shrink Note.
+- Full Screen: one note over the whole board window (sidebar and board), on its
+  folder's paper: title, text at about 17 points in a column up to 720 points
+  wide, and each picture at its real size, but never wider or taller than the
+  window leaves room for. The window itself doesn't move or resize.
 - Smart sort suggestion: for each Inbox note, score every user folder by word
   overlap (TF-IDF cosine; TF-IDF weights words that are common in this note
   but rare overall) plus meaning similarity (on-device sentence vectors).
@@ -512,7 +523,8 @@ DEFINITIONS AND DEFERRED:
   Settings (⌘,); a feedback tab; an app icon; unit and UI tests green.
 - Deferred (proposals, not built): floating or pinned note windows, free
   placement on the board, rich text, tags, pasting onto the board to make a
-  new note, wide cards, per-note text size, cleaning up pictures no note links
+  new note, wide cards, per-note text size, moving to the next or previous note from Full Screen,
+  cleaning up pictures no note links
   to, undo for card size, iCloud sync and conflict
   handling, live file watching while the app is frontmost (it reloads when
   the app becomes active), a global hotkey, a Claude API sorter, a website,
@@ -614,3 +626,4 @@ CHANGELOG:
 - 2026-11-09 — updated the meta-instructions to the current meta doc
 - 2026-11-30 — v1.4: paste pictures into notes and resize them by dragging a corner; pasted text arrives clean; drag a card's bottom edge to show more or less; the open note grows with its text; ⌘+ / ⌘− change text size
 - 2026-12-01 — v1.4.1: Show Whole Note stays whole (while editing too) until Shrink Note
+- 2026-12-01 — v1.5: Full Screen for one note (right-click, Space or ⇧⌘F) fills the app's window with the note and its pictures at their real size; Return edits, Esc goes back

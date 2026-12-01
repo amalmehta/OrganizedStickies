@@ -26,6 +26,7 @@ struct ContentView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { Backdrop().ignoresSafeArea() }
         .overlay { FlightLayer().ignoresSafeArea() }
+        .modifier(FullScreenLayer())
         .overlay(alignment: .bottom) {
             if let message = board.errorMessage {
                 ErrorBanner(message: message) { board.errorMessage = nil }
@@ -107,6 +108,34 @@ private struct FlyingCard: View {
         .onAppear {
             withAnimation(.spring(duration: Flight.duration, bounce: 0.12).delay(flight.delay)) { landed = true }
             withAnimation(.easeIn(duration: Flight.duration * 0.5).delay(flight.delay + Flight.duration * 0.55)) { faded = true }
+        }
+    }
+}
+
+/// A note shown full screen, over the whole window (sidebar and toolbar too).
+private struct FullScreenLayer: ViewModifier {
+    @Environment(Board.self) private var board
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { page }
+            .animation(reduceMotion ? .linear(duration: 0.15) : .easeOut(duration: 0.2), value: board.fullScreenNoteID)
+            // The note went away (Trash, or removed in Finder): back to the board.
+            .onChange(of: isGone) { _, gone in if gone { board.closeFullScreen() } }
+    }
+
+    private var isGone: Bool {
+        guard let id = board.fullScreenNoteID else { return false }
+        return board.library.note(id) == nil
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        if let id = board.fullScreenNoteID, let note = board.library.note(id), let folder = board.library.folderOf(note: id) {
+            FullScreenNote(note: note, folder: folder)
+                .id(id)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
         }
     }
 }

@@ -8,11 +8,12 @@ OrganizedStickies/
 ├── App/                        The Mac app (SwiftUI + one AppKit window)
 │   ├── OrganizedStickiesApp.swift   Entry point, board window (and its undo), menu commands, quit handling
 │   ├── Board.swift                  App state: wraps Library, debounced saves, serial disk queue, sorting
-│   ├── ContentView.swift            Sidebar + board split view, search, error banner
+│   ├── ContentView.swift            Sidebar + board split view, search, error banner, the full-screen note layer
 │   ├── SidebarView.swift            Folders: counts, stale marker, drop targets, rename/color/delete
 │   ├── BoardView.swift              The grid, header, starter folders panel, "How sorting works", search results
 │   ├── StickyCard.swift             One note: preview with pictures, resizable bottom edge, suggestion and stale chips
 │   ├── NoteEditor.swift             The open note: AppKit text view with inline pictures, paste/drop, picture resizing
+│   ├── FullScreenNote.swift         One note over the whole window: read first, pictures at full resolution, Edit in place
 │   ├── NoteImageCache.swift         Pictures loaded and shrunk in the background; reading pictures from the clipboard
 │   ├── EmptyStates.swift            Pictures and next steps for empty folders and first run; the import panel
 │   ├── SettingsView.swift           ⌘, (General, Sorting, Import) and the feedback sheet

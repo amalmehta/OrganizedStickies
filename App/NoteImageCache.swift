@@ -84,8 +84,14 @@ final class NoteImageCache {
         decode(CGImageSourceCreateWithData(data as CFData, nil)).map { NSImage(cgImage: $0.0, size: $0.1) }
     }
 
-    /// A shrunk copy and the picture's natural size in points.
-    nonisolated static func decode(_ source: CGImageSource?) -> (CGImage, CGSize)? {
+    /// Every pixel, for Full Screen, where a card's shrunk copy would look
+    /// soft. Not kept in the cache: one at a time is all a screen shows.
+    nonisolated static func fullSize(url: URL) -> (CGImage, CGSize)? {
+        decode(CGImageSourceCreateWithURL(url as CFURL, nil), full: true)
+    }
+
+    /// A shrunk copy (or every pixel) and the picture's natural size in points.
+    nonisolated static func decode(_ source: CGImageSource?, full: Bool = false) -> (CGImage, CGSize)? {
         guard let source, CGImageSourceGetCount(source) > 0 else { return nil }
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
         var w = (props[kCGImagePropertyPixelWidth] as? Double) ?? 0
@@ -95,7 +101,7 @@ final class NoteImageCache {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            kCGImageSourceThumbnailMaxPixelSize: full ? max(Int(max(w, h)), 1) : maxPixels,
             kCGImageSourceShouldCacheImmediately: true,
         ]
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }

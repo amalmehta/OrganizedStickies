@@ -28,6 +28,13 @@ final class PicturesUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: "note-\(title)").firstMatch
     }
 
+    /// An item of the open right-click menu (the Note menu has one of the same name).
+    private func contextItem(_ title: String) -> XCUIElement {
+        // By identifier, not a title predicate: those stall XCUITest here.
+        let all = app.menuItems.matching(identifier: title).allElementsBoundByIndex
+        return all.first(where: { $0.isHittable }) ?? all[0]
+    }
+
     private func shot(_ name: String) {
         try? app.windows.firstMatch.screenshot().pngRepresentation.write(to: shots.appendingPathComponent("\(name).png"))
     }
@@ -233,5 +240,69 @@ final class PicturesUITests: XCTestCase {
         shot("10-shrunk")
         // The usual preview again (it may have gained a footer row since the restart).
         XCTAssertLessThan(card.frame.height, shortHeight + 60)
+    }
+
+    func testFullScreenShowsTheWholeNoteThenGoesBack() throws {
+        app.buttons["newNoteButton"].click()
+        let editor = app.textViews["noteEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.typeText("Ski trip\nThe route, with a screenshot:\n")
+        putPictureOnClipboard()
+        editor.typeKey("v", modifierFlags: .command)
+        editor.typeText("Last line after the picture.")
+        editor.typeKey(.escape, modifierFlags: [])
+        let card = note("Ski trip")
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let window = app.windows.firstMatch
+        let windowed = window.frame
+
+        // Right-click › Full Screen: the note fills the window, which stays where it was.
+        card.rightClick()
+        contextItem("Full Screen").click()
+        let page = app.descendants(matching: .any).matching(identifier: "fullScreenNote").firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        RunLoop.current.run(until: .now.addingTimeInterval(0.5))
+        shot("11-full-screen")
+        XCTAssertEqual(window.frame, windowed)
+        XCTAssertTrue(page.staticTexts["Last line after the picture."].exists)
+        // The picture at its real size (800 points), not the card's width.
+        let picture = page.images.firstMatch
+        XCTAssertTrue(picture.exists)
+        XCTAssertEqual(picture.frame.width, min(800, window.frame.width - 128), accuracy: 4)
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
+
+        // Return edits in place; Esc goes back to reading, then back to the board.
+        page.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeText(" Edited full screen.")
+        shot("12-full-screen-editing")
+        editor.typeKey(.escape, modifierFlags: [])
+        RunLoop.current.run(until: .now.addingTimeInterval(0.5))
+        shot("12b-full-screen-done-editing")
+        XCTAssertFalse(app.textViews["noteEditor"].exists)
+        XCTAssertTrue(page.staticTexts["Last line after the picture. Edited full screen."].waitForExistence(timeout: 5))
+        XCTAssertNotNil(waitForFile("Ski trip.md", containing: "Edited full screen."))
+        page.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        RunLoop.current.run(until: .now.addingTimeInterval(0.4))
+        shot("13-back-to-board")
+        XCTAssertEqual(window.frame, windowed)
+        XCTAssertTrue(card.exists)
+
+        // ⌘⇧F (Note › Full Screen) closes it too.
+        card.rightClick()
+        contextItem("Full Screen").click()
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        app.typeKey("f", modifierFlags: [.command, .shift])
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+
+        // New Note from the toolbar over a full-screen note goes back to the board to write it.
+        card.rightClick()
+        contextItem("Full Screen").click()
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        app.buttons["newNoteButton"].click()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
     }
 }

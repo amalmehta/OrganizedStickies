@@ -126,8 +126,16 @@ struct BoardView: View {
             board.beginEditing(id)
             return .handled
         }
+        // Space shows the selected note full screen, as it previews a file in Finder.
+        .onKeyPress(.space) {
+            guard board.editingNoteID == nil, let id = board.selectedNoteID else { return .ignored }
+            board.showFullScreen(id)
+            return .handled
+        }
         .onAppear { gridFocused = true }
-        .onChange(of: board.editingNoteID) { _, id in if id == nil { gridFocused = true } }
+        // Not while a note is full screen: the keyboard belongs to it.
+        .onChange(of: board.editingNoteID) { _, id in if id == nil, board.fullScreenNoteID == nil { gridFocused = true } }
+        .onChange(of: board.fullScreenNoteID) { _, id in if id == nil { gridFocused = true } }
         // Picking a folder puts the keyboard on its notes, so arrows and Return
         // work straight away (Tab only reaches the grid when Keyboard
         // navigation is on in System Settings).
