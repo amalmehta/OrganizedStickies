@@ -52,6 +52,11 @@ public actor NoteDisk {
             let target = url(folder, file)
             try Data(text.utf8).write(to: target, options: .atomic)
             if let modified { try fm.setAttributes([.modificationDate: modified], ofItemAtPath: target.path) }
+        case let .writeImage(file, data):
+            try data.write(to: imageURL(file), options: .atomic)
+        case let .copyImage(file, source):
+            let target = try imageURL(file)
+            if !fm.fileExists(atPath: target.path) { try fm.copyItem(at: source, to: target) }
         case let .rename(folder, from, to):
             guard from != to else { return }
             try moveItem(url(folder, from), url(folder, to))
@@ -83,6 +88,15 @@ public actor NoteDisk {
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
             try enc.encode(index).write(to: root.appendingPathComponent(LibraryIndex.fileName), options: .atomic)
         }
+    }
+
+    /// The hidden `.images` folder, made on first use. File names are checked
+    /// so a picture can only ever land inside it.
+    private func imageURL(_ file: String) throws -> URL {
+        guard NoteImages.isSafeFileName(file) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let dir = root.appendingPathComponent(NoteImages.folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(file)
     }
 
     /// Move that tolerates case-only renames ("plan.md" → "Plan.md") on

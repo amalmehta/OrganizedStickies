@@ -35,20 +35,31 @@ public struct Note: Identifiable, Hashable, Sendable {
     public var modified: Date
     /// Text changed in memory but not yet written.
     public var dirty: Bool
+    /// How much of the note its card shows, in points at the default text
+    /// size, after you drag its bottom edge. nil: the usual preview.
+    /// `Note.wholeNote` or more: all of it.
+    public var cardHeight: Double?
 
-    public init(id: UUID = UUID(), fileName: String, text: String, modified: Date, dirty: Bool = false) {
+    public init(id: UUID = UUID(), fileName: String, text: String, modified: Date, dirty: Bool = false, cardHeight: Double? = nil) {
         self.id = id
         self.fileName = fileName
         self.text = text
         self.modified = modified
         self.dirty = dirty
+        self.cardHeight = cardHeight
     }
+
+    /// A card height that means "show the whole note", however long it gets.
+    public static let wholeNote: Double = 10_000
 
     public var isOnDisk: Bool { !fileName.isEmpty }
     public var title: String { NoteNaming.title(from: text) }
     /// Everything after the title line, for the card preview.
     public var body: String { NoteNaming.body(from: text) }
-    public var wordCount: Int { TextAnalysis.wordCount(text) }
+    public var wordCount: Int { TextAnalysis.wordCount(plainText) }
+    /// The text without picture links, for sorting, search and word counts.
+    public var plainText: String { NoteImages.stripped(text) }
+    public var images: [NoteImage] { NoteImages.images(in: text) }
 }
 
 public struct Folder: Identifiable, Hashable, Sendable {
@@ -84,6 +95,9 @@ public struct Folder: Identifiable, Hashable, Sendable {
 public enum DiskOp: Sendable, Equatable {
     /// Write text atomically. `modified` sets the file date (used by import); nil means now.
     case write(folder: String, file: String, text: String, modified: Date?)
+    /// Put a picture in the hidden `.images` folder: its bytes, or a copy of a file.
+    case writeImage(file: String, data: Data)
+    case copyImage(file: String, from: URL)
     case rename(folder: String, from: String, to: String)
     case move(from: String, to: String, file: String, newFile: String)
     case trashNote(folder: String, file: String)
@@ -105,6 +119,8 @@ public struct LibraryIndex: Codable, Sendable, Equatable {
         /// File names of notes that arrived with a starter-folder suggestion.
         /// Left out when there are none, so older index files read the same.
         public var suggested: [String]? = nil
+        /// Card heights you set by dragging, by file name. Left out when none.
+        public var heights: [String: Double]? = nil
     }
     public var version: Int = 1
     public var folders: [Entry]

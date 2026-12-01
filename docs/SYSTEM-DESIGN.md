@@ -23,7 +23,7 @@ flowchart LR
     Importer[StickiesImporter]
     Packing[ColumnPacking]
   end
-  FS[("~/Documents/Organized Stickies/<br/>Inbox/ Archive/ Robotics/ …<br/>*.md + .organizedstickies.json")]
+  FS[("~/Documents/Organized Stickies/<br/>Inbox/ Archive/ Robotics/ …<br/>*.md + .organizedstickies.json + .images/")]
   AS[("Apple Stickies files<br/>(read only)")]
   NL[[Apple NaturalLanguage<br/>on-device]]
 
@@ -47,6 +47,8 @@ flowchart LR
 | **Staleness** | Decides which notes have been untouched for N days or more. |
 | **StickiesImporter** | Copies Apple Stickies' notes (`.rtfd` packages) as plain text. Read only. |
 | **ColumnPacking** | Puts cards of different heights into columns, each card into the shortest column so far. Cards keep their column while you work, so moving one out doesn't send the rest hopping. |
+| **NoteEditor** (app) | The open note. An AppKit text view (TextKit 1), because SwiftUI's can't hold pictures. Each picture is one attachment character that remembers its link, so the file's Markdown is rebuilt exactly on every change. Handles paste and drop, corner-drag resizing, and the picture menu. |
+| **NoteImageCache** (app) | Loads pictures in the background, shrunk to at most 1,200 pixels, and records each one's natural size in points from its DPI. Cards, the editor and column packing all read sizes from it. |
 | **Board** (app) | Wraps a `Library` for SwiftUI. Applies edits straight away, then sends the disk work to one serial background queue (an `AsyncStream`, so writes, reloads and barriers keep their order). Debounces typing (writes 0.5 s after the last keystroke). Flushes when the app goes to the background, and waits for the queue before quitting. Reloads when the app becomes active. |
 | **App shell** | One AppKit `NSWindow` hosting the SwiftUI board, opened by the app delegate. SwiftUI scene windows didn't always open at launch (with `-ApplePersistenceIgnoreState`, which UI tests pass), so the boring AppKit window is used. Settings is a SwiftUI `Settings` scene (⌘,). |
 
@@ -61,6 +63,8 @@ flowchart LR
 7. **Starter folders**: while you have no folders of your own, each sort also runs `FolderFinder` on the Inbox. Groups of 3 or more appear above the cards under **Folders to start with**, each with a draft name you can change, what its notes share, and a few titles. **Make Folder with N Notes** creates the folder and moves the notes in, each card flying to the new row. **×** drops one group; **Not Now** hides them until the app quits.
 8. **Undo**: before each move, trash or folder change, `Board` asks `Library` for the `LibraryChange` that would put things back and registers it with its own `UndoManager`. `Library.apply` makes a change and returns its reverse, so undo and redo are the same operation. A batch (Move All Suggested, a starter folder, a deleted folder) is one undo group. Undo trashes nothing it can't bring back: a trashed note's file comes back out of the Trash, or is written again from memory if the Trash was emptied, with its old date either way. After a step, the board shows the note it brought back.
 9. **Import**: **Import** on the Inbox, File › Import from Apple Stickies, the first-run screen or Settings › Import all copy every note into Inbox, keeping each note's original edit date. IDs already imported are remembered, so running it twice doesn't duplicate notes; a blank note isn't remembered, so it comes across once it has words. The read runs off the main thread because it waits while macOS asks for permission, and the panel says what to do meanwhile. If macOS refuses, the panel says so and **Ask Again** runs `tccutil reset` on this app's own answer, then tries again.
+10. **Paste a picture**: the editor reads the clipboard (picture files first, then picture data, unless it holds real text). `Board.addImage` names the file, shows a shrunk copy at once, and queues `writeImage` or `copyImage` on the same disk queue as the note. TIFF, which the Mac puts on the clipboard, is converted to PNG off the main thread. The editor inserts the picture on its own line, and the next save writes its link.
+11. **Resize**: dragging a picture's corner changes its width live and registers one undo step at the end. A card's bottom edge sets how much of the note it shows; that height is saved in the index, not the note.
 
 ## Where data lives
 
@@ -77,6 +81,8 @@ flowchart LR
 - A note is its file. Its title is the first non-empty line, and the file name follows the title (made filename-safe, with " 2" added if the name is taken).
 - "Untouched" means the file's modification date. Edits made in Finder or another editor count too.
 - If the index file is deleted, nothing is lost. Order falls back to newest first, and colors are reassigned.
+- Pictures live in the hidden `.images` folder at the root, named by when they were added (`2026-11-30-101203-a1b2c3.png`). A note links to them with `![](../.images/NAME)`, or `<img src="../.images/NAME" width="240">` once resized, so Obsidian, VS Code and GitHub show them too. Every note is one folder down, so the same link works from any folder and moving a note never moves its pictures. The loader skips hidden folders, so `.images` never shows as a folder.
+- Card heights you set are in the index under `heights`, by file name, in points at the default text size. 10,000 means "the whole note".
 - Backups: Time Machine already covers `~/Documents`. Delete moves to the Trash, never a hard delete.
 
 ## Smart sorting
@@ -179,12 +185,18 @@ Why not an LLM? It would be more accurate on short notes, but it costs money, ne
 | Stale at 60 days, not 14 | Imported notes keep their dates. At 14 days, 22 of my 25 Apple Stickies would offer Archive; at 60, 12 do. | Still about half on first import, and a guess until tried on real notes. |
 | The import offer names no count | Reading Apple Stickies at all is what makes macOS ask, and a prompt nobody asked for at launch is worse than a plain offer. | It can't say how many notes are waiting, and it doesn't notice new ones after the first import. |
 | Ask Again resets the app's own permission answer | macOS asks only once, and I found no switch for this permission in System Settings' own files, so a refusal would otherwise last until the next reinstall. | It shells out to `tccutil`. If that fails, the message points to Full Disk Access, which gives far more than this needs. |
+| Pictures as links to files in one hidden folder | The note stays plain Markdown that other apps read, the sorter and search never see picture data, and moving a note is still one file move. | Deleting a note leaves its pictures behind (see Known limits), and a note copied elsewhere without `.images` shows "Picture not found". |
+| Only `../.images/` links become pictures | A note edited in another app can't make the app read files outside the notes folder, or fetch anything from the internet. Names allow only letters, digits, `.`, `-` and `_`, and `..` is refused, both when reading a link and when writing a file. | Pictures linked any other way show as their Markdown text. |
+| AppKit editor (TextKit 1) | Pictures between paragraphs, where you put them, was the reason given for this feature. TextKit 1 measures attachments reliably, which corner-dragging needs. | More code than SwiftUI's editor, and the paste, drop and copy paths are hand-written. |
+| Card height by dragging, width fixed | Keeps the column grid you chose, and lets a card with a big screenshot show all of it. | No wide cards; a big screenshot is as wide as a column. |
+| ⌘+ / ⌘− change the one text size | One setting, already in Settings; nothing stored per note. | You can't make one note bigger than the rest. |
 | Columns that keep their cards | Short notes get short cards, with no blank paper. Keeping each card's column stops cards jumping when one leaves. | After many moves, columns can end at different heights. They even out when you switch folders or resize the window. Reading order runs across columns, so the newest note isn't always top-left. |
 
 ## Scale and what would change
 
 Sized for today: hundreds of notes, one Mac.
 
+- **Pictures**: each loaded picture is kept shrunk in memory (at most 1,200 pixels, about 3–6 MB decoded). At a few hundred pictures that's fine; at thousands, evict pictures not on screen (an `NSCache`) and keep only their sizes.
 - **~5,000+ notes**: loading every file at launch gets slow (about 1 s). Cache the snapshot and load folders lazily.
 - **Sorting**: a meaning vector costs about 15–30 ms per note. Vectors are computed in parallel (one model copy per core) and cached in memory by text, as are each note's words, so only new or edited notes cost anything after the first sort. Measured on 2026-10-26 with the Mac otherwise quiet: 200 Inbox notes against 48 filed ones took 4.4 s the first time (release build), down from 9.1 s single-threaded. On 2026-10-27, with other apps keeping the CPU busy (load average 50–500), the same sort took 9–16 s in both the old and new code, run back to back, so streaming costs nothing in total. Under that load the first dozen suggestions arrived after about 1.7 s. At ~2,000 notes, persist the caches to disk and sort incrementally.
 - **Two Macs**: put the root in iCloud Drive, then add a file watcher (FSEvents) and conflict handling (two edits to the same note).
@@ -192,8 +204,10 @@ Sized for today: hundreds of notes, one Mac.
 
 ## Testing
 
-- `swift test` in `Core/` runs 80 unit tests: undo and redo on a real temp folder (file names, dates, starter marks, the Trash, folders gone or renamed since), Library planning (create, rename on title change, collisions, move, reorder, trash, folders, import de-duplication), the disk round trip in a temp folder (starter-folder notes staying marked through a rename and a reload, case-only renames, Trash, external files, bad UTF-8, corrupt index, reload merge that keeps unsaved text), the importer (fixture `.rtfd` packages), staleness, the sorter (unit cases, young folders needing a closer match and saying why, starter notes not counting as filed by hand, strictness moving both thresholds, the spec's done criterion on the held-out half, streamed batches giving the same answers in order, and batches spreading out over the run), column packing (tall cards, keeping columns when a card leaves, new cards to the shortest column), starter folders (groups by shared words, names with the notes' capitals, units never a name, taken names avoided, too few or blank notes give nothing, sensible groups on the sample) and performance budgets (edits on a 500-note folder < 16 ms, loading 1,000 notes < 1 s, sorting 200 notes < 10 s, starter folders for 250 notes < 10 s in a debug build). The performance tests run one at a time, so two heavy ones don't slow each other past their budgets.
+- `swift test` in `Core/` runs 92 unit tests: pictures and pasted text (see below), undo and redo on a real temp folder (file names, dates, starter marks, the Trash, folders gone or renamed since), Library planning (create, rename on title change, collisions, move, reorder, trash, folders, import de-duplication), the disk round trip in a temp folder (starter-folder notes staying marked through a rename and a reload, case-only renames, Trash, external files, bad UTF-8, corrupt index, reload merge that keeps unsaved text), the importer (fixture `.rtfd` packages), staleness, the sorter (unit cases, young folders needing a closer match and saying why, starter notes not counting as filed by hand, strictness moving both thresholds, the spec's done criterion on the held-out half, streamed batches giving the same answers in order, and batches spreading out over the run), column packing (tall cards, keeping columns when a card leaves, new cards to the shortest column), starter folders (groups by shared words, names with the notes' capitals, units never a name, taken names avoided, too few or blank notes give nothing, sensible groups on the sample) and performance budgets (edits on a 500-note folder < 16 ms, loading 1,000 notes < 1 s, sorting 200 notes < 10 s, starter folders for 250 notes < 10 s in a debug build). The performance tests run one at a time, so two heavy ones don't slow each other past their budgets.
 - `swift run sorter-eval` re-fits and re-reports the sorter against baselines, the starter folders against the sample's real folders, and the young-folder threshold on simulated first imports (fitted on tuning notes, checked on held-out ones). It takes about 4 minutes.
+- `ImagesAndPasteTests` cover picture links both ways, links that try to leave `.images`, titles and word counts ignoring pictures, a picture-only note, pasted-text cleaning, card heights surviving reload, move and rename, and picture files landing only in `.images`.
+- `PicturesUITests` run the real app on an empty folder (`-root`) and read the disk: paste a picture, drag its corner narrower, undo and redo, reopen without changing the file; paste styled text and get the clean version; drag a card taller and double-click back. They use the clipboard. 3 tests, with the 17 demo-mode ones: 20, all passing on 2026-11-30.
 - An XCUITest target drives the main flows in demo mode (`-demo` opens a temporary copy of the sample notes): writing a note, accepting suggestions, making and renaming a folder, search, keyboard move, quitting mid-typing (the text survives), undoing and redoing a move, a Move to Trash and a starter folder, ⌘Z while typing or searching leaving the board alone, Settings and the feedback sheet, making a starter folder from an unsorted Inbox, an old Inbox note offering Archive, and the Inbox's import offer (copying from a pretend Stickies folder, no thanks lasting across launches, a refusal offering Ask Again). 17 tests.
 - A manual review checklist covers feel, smoothness and real data: see `docs/INSTRUCTIONS.md`.
 - Launch options for testing and screenshots: `-demo` (temporary sample library), `-demo -unsorted` (every sample note in Inbox, no folders, like a first import), `-root <path>`, `-stickiesDir <path>` (a pretend Apple Stickies folder), `-folder <name>`, `-search <text>`, `-appearance light|dark`. Any setting can be given the same way, like `-staleDays 14`.
@@ -203,7 +217,12 @@ Sized for today: hundreds of notes, one Mac.
 
 ## Known limits
 
-- Notes are plain text. Formatting and images from Apple Stickies are dropped on import.
+- Notes are plain text plus pictures. Formatting, and pictures inside Apple Stickies notes, are dropped on import.
+- Deleting a note, or a picture from a note, leaves the picture file in `.images` (so undo can bring it back). Nothing cleans them up yet.
+- Pasting with no note open does nothing; open or make a note first. Dropping a picture onto the board (not into a note) doesn't make a note.
+- Resizing a card's height isn't on the undo list. Double-click its edge to go back to the usual size.
+- Rich text that holds pictures inside it (copied from Notes or Pages) pastes its words only.
+- The editor's first line is in the body font, not the card's serif title, as before.
 - Keyboard: picking a folder moves the keyboard to its notes. Tab reaches the grid only when Keyboard navigation is on in System Settings.
 - Meaning-based matching is English only. Other languages rely on word overlap.
 - Short notes often get "No clear match". That's by design.

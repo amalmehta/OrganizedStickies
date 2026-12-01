@@ -70,6 +70,7 @@ final class Board {
         self.isDemo = isDemo
         let disk = NoteDisk(root: root)
         self.disk = disk
+        NoteImageCache.shared.root = root
         boardUndo.levelsOfUndo = 100
         let (stream, continuation) = AsyncStream<Job>.makeStream()
         jobs = continuation
@@ -128,6 +129,9 @@ final class Board {
         }
         loaded = true
         scheduleSort()
+        // Pictures load in the background now, so cards rarely wait for one.
+        NoteImageCache.shared.retryMissing()
+        NoteImageCache.shared.load(library.allNotes.flatMap { $0.images.map(\.fileName) })
     }
 
     private func report(_ message: String) { errorMessage = message }
@@ -162,7 +166,7 @@ final class Board {
         let q = searchText.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
         return library.folders.flatMap { f in
-            f.notes.filter { $0.text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }.map { ($0, f) }
+            f.notes.filter { $0.plainText.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }.map { ($0, f) }
         }
     }
 
@@ -212,6 +216,47 @@ final class Board {
             self.apply(self.library.persist(id))
             if self.library.folderOf(note: id)?.kind == .inbox { self.scheduleSort() }
         }
+    }
+
+    /// How much of a note its card shows, from dragging its bottom edge
+    /// (nil: the usual preview). In points at the default text size.
+    func setCardHeight(_ id: Note.ID, _ height: Double?) {
+        apply(library.setCardHeight(id, height))
+    }
+
+    // MARK: Pictures
+
+    /// Saves a pasted or dropped picture into the hidden `.images` folder (in
+    /// the background) and returns its link, plus a copy to show right away.
+    func addImage(_ incoming: IncomingImage) -> (NoteImage, NSImage)? {
+        let name: String
+        let shown: NSImage
+        switch incoming {
+        case let .file(url):
+            guard let s = NoteImageCache.thumbnail(url: url) else { return nil }
+            name = NoteImages.newFileName(ext: url.pathExtension)
+            shown = s
+            apply([.copyImage(file: name, from: url)])
+        case let .data(data, ext):
+            guard let s = NoteImageCache.thumbnail(data: data) else { return nil }
+            name = NoteImages.newFileName(ext: ext)
+            shown = s
+            apply([.writeImage(file: name, data: data)])
+        case let .tiff(data):
+            guard let s = NoteImageCache.thumbnail(data: data) else { return nil }
+            name = NoteImages.newFileName(ext: "png")
+            shown = s
+            // Converting a big TIFF takes a moment; do it off the main thread.
+            Task.detached(priority: .userInitiated) { [weak self] in
+                guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else {
+                    await self?.report("Couldn't save a pasted picture: its format isn't one this Mac can convert.")
+                    return
+                }
+                await self?.apply([.writeImage(file: name, data: png)])
+            }
+        }
+        NoteImageCache.shared.put(name, shown)
+        return (NoteImage(fileName: name), shown)
     }
 
     func beginEditing(_ id: Note.ID) {
@@ -417,11 +462,13 @@ final class Board {
     }
 
     func sortInbox() async {
+        // Sorting reads words only: picture links are left out, and a note
+        // that's only a picture gets no suggestion.
         let notes = library.inbox.notes
+            .map { (id: $0.id, text: $0.plainText) }
             .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .map { (id: $0.id, text: $0.text) }
         let candidates = library.userFolders.map {
-            SortCandidate(name: $0.name, notes: $0.notes.map(\.text), suggestedNotes: $0.notes.count - $0.filedByHand)
+            SortCandidate(name: $0.name, notes: $0.notes.map(\.plainText), suggestedNotes: $0.notes.count - $0.filedByHand)
         }
         guard !notes.isEmpty else { suggestions = [:]; isSorting = false; return }
         let config = SorterConfig.standard.shifted(by: strictness)

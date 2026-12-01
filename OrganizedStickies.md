@@ -458,6 +458,14 @@ DESIGN DECISIONS (from the 2026-10-26 question rounds):
   need. While a text field has the keyboard, ⌘Z is about its text. Stale
   starts at 60 days: of my 25 Apple Stickies on that date, 14 days would flag
   22 and 60 days flags 12. Which 12 I'd actually archive is still untested.
+- Changed 2026-11-30, at my request ("allow for easy pasting / resizing images +
+  text into the stickies"): ⌘V puts a screenshot or picture into an open note,
+  on its own line where the cursor is, and it stays there ("screenshots go
+  mid-note"); drag its corner to resize it. Picture files live in a hidden
+  `.images` folder and notes link to them with plain Markdown. Pasted text
+  arrives as clean plain text. A card's bottom edge drags to show more or less
+  of its note (height only, so the columns stay neat), the open note grows with
+  its text, and ⌘+ / ⌘− change the one text size.
 - Delivery: local build for macOS 26 or later, signed for this Mac only, in
   /Applications. Code goes to a public GitHub repo, amalmehta/OrganizedStickies.
 - Measured on my real Apple Stickies (word counts only, no text read): 25 notes,
@@ -473,6 +481,15 @@ DEFINITIONS AND DEFERRED:
   had in Apple Stickies.
 - Stale: untouched for at least N days (N = 60 by default, adjustable from 3
   to 90 in Settings) and not already in Archive.
+- Picture: an image file in `.images` at the notes root, linked from a note as
+  `![](../.images/NAME)` (full width) or `<img src="../.images/NAME" width="N">`
+  (N points wide). Full width means as wide as the card, but never wider than
+  the picture's real size. Only links into `.images` count as pictures.
+- Clean pasted text: no styling, Mac line endings, real spaces, "- " bullets,
+  at most one blank line in a row, none at the start or end.
+- Card size: how much of its note a card shows, from about three lines (64 points)
+  to all of it. The usual preview is 8 lines and 2 pictures, each at most 180
+  points tall.
 - Smart sort suggestion: for each Inbox note, score every user folder by word
   overlap (TF-IDF cosine; TF-IDF weights words that are common in this note
   but rare overall) plus meaning similarity (on-device sentence vectors).
@@ -493,7 +510,9 @@ DEFINITIONS AND DEFERRED:
   with reasons; stale suggestions; search; import from Apple Stickies;
   Settings (⌘,); a feedback tab; an app icon; unit and UI tests green.
 - Deferred (proposals, not built): floating or pinned note windows, free
-  placement on the board, rich text and images, tags, iCloud sync and conflict
+  placement on the board, rich text, tags, pasting onto the board to make a
+  new note, wide cards, per-note text size, cleaning up pictures no note links
+  to, undo for card size, iCloud sync and conflict
   handling, live file watching while the app is frontmost (it reloads when
   the app becomes active), a global hotkey, a Claude API sorter, a website,
   notarized distribution, bundling the Newsreader and Inter fonts (the system
@@ -517,7 +536,8 @@ OPEN QUESTIONS / ASSUMPTIONS:
   fall back to word overlap only.
 - Imported notes lose Apple Stickies' per-note colors. Color follows the folder
   instead.
-- Formatting (bold, fonts) is dropped on import. Notes are plain text.
+- Formatting (bold, fonts) is dropped on import and on paste. Notes are plain
+  text plus picture links.
 - The app is not sandboxed, so it can read Apple Stickies' files and write to
   ~/Documents. macOS asks permission once for each.
 - Scale today: hundreds of notes. Everything is loaded into memory on launch.
@@ -591,3 +611,4 @@ CHANGELOG:
 - 2026-10-30 — the app's version number now says 1.2.2 (it had stayed at 1.0); project.yml sets it, and Info.plist reads it from there
 - 2026-10-31 — v1.3.1: the Inbox offers to import Apple Stickies, also in the File menu; import says what to do while macOS asks and when it refuses, with Ask Again; a blank Sticky comes across once it has words; the first-run screen no longer pushes the sidebar and board off screen
 - 2026-11-09 — updated the meta-instructions to the current meta doc
+- 2026-11-30 — v1.4: paste pictures into notes and resize them by dragging a corner; pasted text arrives clean; drag a card's bottom edge to show more or less; the open note grows with its text; ⌘+ / ⌘− change text size
