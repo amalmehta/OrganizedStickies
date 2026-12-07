@@ -473,6 +473,16 @@ DESIGN DECISIONS (from the 2026-10-26 question rounds):
   the Mac's full screen. I picked: read first with Edit a click away, pictures at
   their real size, and nothing but the note (title, text, pictures). Esc steps
   back one level.
+- Changed 2026-12-07, at my request ("can drag and drop stickies together to
+  auto-create folders. find 5 more things to improve and do that"): dropping a
+  card on the middle of another makes a folder with both, named from a word
+  they share (else "New Folder") with its name field open; dropping on a card's
+  top strip still reorders. It works the same in every folder, and one ⌘Z
+  takes it back. I picked all four recommended answers. The five more: ⌘V or
+  dropping pictures with no note open makes a note; ← / → page through Full
+  Screen; ⌘Z covers a new folder, renaming and recoloring; dropping a note on
+  New Folder (or Move To › New Folder) gives it a folder of its own; Settings
+  sends pictures no note uses to the Trash.
 - Delivery: local build for macOS 26 or later, signed for this Mac only, in
   /Applications. Code goes to a public GitHub repo, amalmehta/OrganizedStickies.
 - Measured on my real Apple Stickies (word counts only, no text read): 25 notes,
@@ -502,6 +512,13 @@ DEFINITIONS AND DEFERRED:
   folder's paper: title, text at about 17 points in a column up to 720 points
   wide, and each picture at its real size, but never wider or taller than the
   window leaves room for. The window itself doesn't move or resize.
+- Folder from notes: dropping one card on another's middle (all of it but the
+  top strip: the top quarter, at least 18 and at most 34 points) makes a user
+  folder holding the two, the target first. Its draft name is a word in both
+  notes, ranked by TF-IDF against the rest of the notes (up to 400), nouns
+  first, never a unit or a taken name; with none, "New Folder".
+- Unused picture: a file in `.images` that no note links to, in memory, and
+  that wasn't in a note moved to the Trash since the app opened.
 - Smart sort suggestion: for each Inbox note, score every user folder by word
   overlap (TF-IDF cosine; TF-IDF weights words that are common in this note
   but rare overall) plus meaning similarity (on-device sentence vectors).
@@ -523,9 +540,9 @@ DEFINITIONS AND DEFERRED:
   Settings (⌘,); a feedback tab; an app icon; unit and UI tests green.
 - Deferred (proposals, not built): floating or pinned note windows, free
   placement on the board, rich text, tags, pasting onto the board to make a
-  new note, wide cards, per-note text size, moving to the next or previous note from Full Screen,
-  cleaning up pictures no note links
-  to, undo for card size, iCloud sync and conflict
+  new note from a picture dropped on a card, wide cards, per-note text size,
+  dropping several notes at once into a folder, making a folder by keyboard
+  from two notes, undo for card size, iCloud sync and conflict
   handling, live file watching while the app is frontmost (it reloads when
   the app becomes active), a global hotkey, a Claude API sorter, a website,
   notarized distribution, bundling the Newsreader and Inter fonts (the system
@@ -540,7 +557,7 @@ DEFINITIONS AND DEFERRED:
   dismissals remembered across launches, search by words in any order, and
   removing the Careful / Eager picker, and new Apple Stickies notes offered
   automatically after the first import. Undo doesn't yet cover text after its
-  editor closes, renaming or recoloring a folder, new notes, or import, and
+  editor closes, new notes, card size, or import, and
   its history ends when the app quits.
 
 OPEN QUESTIONS / ASSUMPTIONS:
@@ -627,3 +644,4 @@ CHANGELOG:
 - 2026-11-30 — v1.4: paste pictures into notes and resize them by dragging a corner; pasted text arrives clean; drag a card's bottom edge to show more or less; the open note grows with its text; ⌘+ / ⌘− change text size
 - 2026-12-01 — v1.4.1: Show Whole Note stays whole (while editing too) until Shrink Note
 - 2026-12-01 — v1.5: Full Screen for one note (right-click, Space or ⇧⌘F) fills the app's window with the note and its pictures at their real size; Return edits, Esc goes back
+- 2026-12-07 — v1.6: drop a note on another's middle to make a folder of both, named from a word they share (the top strip still reorders); ⌘V or dropped pictures with no note open make a note; ← / → page through Full Screen; undo for new folders, renaming and recoloring; drop a note on New Folder for a folder of its own; Settings sends pictures no note uses to the Trash

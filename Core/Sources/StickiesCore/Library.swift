@@ -10,6 +10,8 @@ public enum LibraryChange: Sendable, Equatable {
     case trash(Note.ID)
     case removeFolder(Folder.ID)
     case restoreFolder(Folder, position: Int)
+    case renameFolder(Folder.ID, to: String)
+    case recolorFolder(Folder.ID, FolderColor)
 }
 
 /// The in-memory truth: folders in order, notes in order. Every edit returns
@@ -330,6 +332,16 @@ public struct Library: Sendable, Equatable {
             restored.name = uniqueFolderName(folder.name)
             folders.insert(restored, at: min(max(position, 1), folders.count - 1))
             return (.removeFolder(folder.id), [.makeFolder(restored.name), .saveIndex(index)])
+        case let .renameFolder(id, name):
+            guard let old = folder(id)?.name else { return nil }
+            let ops = renameFolder(id, to: name)
+            guard !ops.isEmpty else { return nil }
+            return (.renameFolder(id, to: old), ops)
+        case let .recolorFolder(id, color):
+            guard let old = folder(id)?.color else { return nil }
+            let ops = setColor(id, color)
+            guard !ops.isEmpty else { return nil }
+            return (.recolorFolder(id, old), ops)
         }
     }
 

@@ -4,6 +4,7 @@ import StickiesCore
 struct SidebarView: View {
     @Environment(Board.self) private var board
     @State private var showFeedback = false
+    @State private var newFolderTargeted = false
 
     var body: some View {
         let selection = Binding<Folder.ID?>(
@@ -37,9 +38,20 @@ struct SidebarView: View {
             HStack {
                 Button { board.newFolder() } label: {
                     Label("New Folder", systemImage: "folder.badge.plus")
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: newFolderTargeted ? 2 : 0))
                 }
-                .help("New folder (⇧⌘N)")
+                .help("New folder (⇧⌘N). Drop a note here to make a folder with it.")
                 .accessibilityIdentifier("newFolderButton")
+                // A note dropped here gets a folder of its own.
+                .dropDestination(for: String.self) { items, _ in
+                    let ids = items.compactMap(NoteDragID.parse)
+                    board.draggingNoteID = nil
+                    guard !ids.isEmpty else { return false }
+                    board.makeFolder(named: "New Folder", with: ids)
+                    return true
+                } isTargeted: { newFolderTargeted = $0 }
                 Spacer()
                 Button { showFeedback = true } label: {
                     Label("Feedback", systemImage: "bubble.left")
@@ -84,7 +96,7 @@ struct FolderRow: View {
                     .focused($nameFocused)
                     .onAppear { draftName = folder.name; nameFocused = true }
                     .onSubmit { board.renameFolder(folder.id, to: draftName) }
-                    .onExitCommand { board.renamingFolderID = nil }
+                    .onExitCommand { board.cancelRename() }
                     .onChange(of: nameFocused) { _, focused in
                         if !focused && board.renamingFolderID == folder.id { board.renameFolder(folder.id, to: draftName) }
                     }
@@ -122,6 +134,7 @@ struct FolderRow: View {
         .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: isTargeted ? 2 : 0).padding(-4))
         .dropDestination(for: String.self) { items, _ in
             let ids = items.compactMap(NoteDragID.parse)
+            board.draggingNoteID = nil
             for id in ids { board.move(id, to: folder.id) }
             return !ids.isEmpty
         } isTargeted: { isTargeted = $0 }

@@ -89,3 +89,11 @@
    → Took out the Mac full screen: the note now fills the app's window, which stays where it is. Hiding the toolbar over it didn't hold (SwiftUI puts it back), so New Note and search there close the note first. The Mac full-screen test runs had left a broken saved window (89,944 points wide) that macOS restored at each launch, shared with the installed app; later runs replaced it with a normal one. Briefly blamed the app's own sizing, until a trace showed macOS's window restoration doing it, and took that change back out. The UI test covers opening, the picture's real size, editing in place, Esc twice, ⇧⌘F and New Note.
 4. "ok, let me know when it's installed"
    → Ran every test: 22 of 22 UI tests pass (three needed a second run alone, as the docs warn), and 91 of 92 unit tests (the known `readsRtfdNotesAsPlainText` date failure). Installed 1.5 and opened it.
+
+## 2026-12-07 — Folders by dropping notes together, and five more
+
+1. "OrganizedStickies: update this existing project. It's already built, so change what's here rather than starting it again. What I want changed, in my words: can drag and drop stickies together to auto-create folders. find 5 more things to improve and do that How to go about it: Read OrganizedStickies.md and follow its META-INSTRUCTIONS, then the README and docs, and work the way the project already does. Edit what's here in place. Before rewriting a file wholesale or deleting anything, show me what would change and wait for my yes. Keep the README and docs in step with what changes, and add a CHANGELOG line if the project keeps one."
+   → Asked first: how to tell reorder from "make a folder" (picked: the middle makes a folder, the top strip reorders), the name (a draft from shared words), where (every folder), and whether to build five picks taken from the deferred list and known limits (yes). Built v1.6 with unit tests and a new UI test file on seeded notes.
+2. (The app was quit mid-run.) "Please continue from where you left off."
+   → Picked up from the unit tests, which a killed run had cut short.
+
