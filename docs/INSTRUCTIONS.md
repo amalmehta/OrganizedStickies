@@ -27,25 +27,28 @@ open "/Applications/Organized Stickies.app" --args -demo -unsorted
 | To… | Do this |
 |---|---|
 | Write a note | **⌘N**, or the pencil button. New notes go to the folder you're looking at (Inbox from Archive). The first line is the title. |
+| Paste with no note open | **⌘V** on the board, or drop picture files or text from another app onto it, makes a new note with them in this folder, open so you can add a title. |
 | Paste a picture | With a note open, **⌘V** a screenshot or a copied picture, or drag picture files in from Finder. It goes on its own line where the cursor is, as wide as the card (or its real size, if smaller). |
 | Resize a picture | Hover it and drag the dot at its bottom-right corner; near the card's edge it snaps to full width. Or right-click it: **Small**, **Medium**, **Full Width**, **Copy Picture**, **Show in Finder**, **Remove Picture**. **⌘Z** undoes a resize. |
 | Paste text | **⌘V** pastes words only: fonts, colors and sizes are dropped, bullets become "- ", and runs of blank lines shrink to one. |
 | Card size | Drag a card's bottom edge to show more or less of the note, from about three lines to all of it; double-click the edge to go back. Right-click › **Show Whole Note** (or drag past the end) keeps the whole note showing, while you edit it and after a restart, until you right-click › **Shrink Note**. The open note grows with its text and pictures; a whole note never scrolls inside its card, and the board follows as you type. |
-| Full Screen | Right-click a card › **Full Screen**, or select it and press **Space** (as in Finder), or **⇧⌘F** (Note › Full Screen). The note fills the app's window on its folder's paper: big text, and every picture at its real size, as big as the window allows. **Return** or **Edit** writes in it there; **Esc** stops editing, and **Esc** again (or **Exit Full Screen**, or **⇧⌘F**) goes back to the board. It stays inside the window; the Mac's own full screen is View › Enter Full Screen (**⌃⌘F**). New Note or a search from the toolbar goes back to the board first. |
+| Full Screen | Right-click a card › **Full Screen**, or select it and press **Space** (as in Finder), or **⇧⌘F** (Note › Full Screen). The note fills the app's window on its folder's paper: big text, and every picture at its real size, as big as the window allows. **←** and **→** (or the arrows beside "3 of 12") go to the previous or next note in the folder, in board order. **Return** or **Edit** writes in it there; **Esc** stops editing, and **Esc** again (or **Exit Full Screen**, or **⇧⌘F**) goes back to the board. It stays inside the window; the Mac's own full screen is View › Enter Full Screen (**⌃⌘F**). New Note or a search from the toolbar goes back to the board first. |
 | Text size | **⌘+** (**⌘=**) bigger, **⌘−** smaller, **⌘0** back to the default. The same setting as Settings › Text size. |
 | Stop editing | **Esc**, or click empty board space. A blank note disappears by itself. |
 | Edit a note | Click it, or select it with the arrow keys and press **Return**. |
-| Undo | **⌘Z** takes back the last move, Archive, Move to Trash, Move All Suggested, new starter folder or deleted folder, and **⌘⇧Z** does it again. While you're typing, **⌘Z** is about your text. Undo history ends when the app quits. |
+| Undo | **⌘Z** takes back the last move, Archive, Move to Trash, Move All Suggested, new folder (from notes, a starter group or ⇧⌘N), rename, color change or deleted folder, and **⌘⇧Z** does it again. While you're typing, **⌘Z** is about your text. Undo history ends when the app quits. |
 | Switch folders | Click in the sidebar, or **⌘1**…**⌘9**. **Tab** moves from the sidebar into the board. |
 | File a note | Drag it onto a folder in the sidebar, or **⌥⌘1**…**⌥⌘9** (Note › Move To). |
-| Reorder | Drag a card onto another card. |
+| Make a folder from notes | Drag a card onto the **middle** of another: it says **Make Folder**, and letting go makes a folder with both notes, named from a word they share ("Miso" for two miso recipes; "New Folder" if they share none). The name field opens, so type over it or press Return. Drag a note onto **New Folder** at the bottom of the sidebar, or right-click › Move To › **New Folder**, to give one note a folder of its own. **⌘Z** puts the notes back and removes the folder, name and all. |
+| Reorder | Drag a card onto the **top edge** of another: a line shows in the gap, and it goes there. Or drop it on empty board space to put it last. |
 | Start folders | With no folders of your own, the Inbox shows **Folders to start with**: groups of notes that share words and meaning. Rename one, then **Make Folder with N Notes** creates it and moves its notes in. **×** skips a group; **Not Now** hides them until you next open the app. |
 | Sort the Inbox | Suggestions appear by themselves on Inbox cards. **Move to …** accepts one (**⌘Y** for the selected note); **Move N Suggested** accepts all (**⇧⌘Y**); **×** dismisses. Nothing moves until you click. |
 | Archive | **Archive** on a stale note, **⇧⌘E**, or Note › Archive. |
 | Delete | **⌘⌫** or right-click › Move to Trash. The file goes to the Finder Trash, so you can get it back. |
 | Search | **⌘F**, or the search field. Searches every folder, Archive included. |
 | Folders | **⇧⌘N** for a new one. Right-click to rename, recolor, show in Finder or delete (its notes move to Inbox first). |
-| Settings | **⌘,**: text size, how many days before "untouched", suggestion strictness, import, sample notes. |
+| Settings | **⌘,**: text size, how many days before "untouched", pictures no note uses, suggestion strictness, import, sample notes. |
+| Clean up pictures | Settings › General › **Pictures no note uses** shows how many and how much space. **Move to Trash…** sends them to the Finder Trash. Pictures of notes you've trashed since opening the app are kept, so undo still works. |
 | Import Apple Stickies | **Import** on the Inbox until you've imported or said no thanks, then **File › Import from Apple Stickies** or Settings › Import. Copies only; Apple Stickies isn't changed. Running it twice doesn't duplicate. macOS asks once whether the app may read the notes, so choose **Allow**. If you chose Don't Allow, **Ask Again** makes it ask once more. |
 | Feedback | The speech-bubble button at the bottom of the sidebar opens a pre-filled GitHub issue in your browser. |
 
@@ -87,4 +90,8 @@ Things tests can't judge. Check these after any visible change:
 - [ ] **Other Markdown apps**: open a note with a picture in Obsidian or VS Code's preview: the picture shows, at its set width.
 - [ ] **Card size**: dragging a card's bottom edge feels direct, and the cards below move smoothly. A whole note stays whole until Shrink Note, and typing at its end keeps the line on screen. In light and dark mode, the fade at a cut card's bottom matches the card.
 - [ ] **Full Screen**: right-click › Full Screen on a note with a big screenshot: it opens at once, with no jump, and the screenshot is sharp (not the card's soft copy) and whole on screen. Text reads comfortably at every text size. Return, type, Esc, Esc lands back on the board with the same note selected. In dark mode the page is the folder's dark paper, and the Edit and Exit buttons are easy to find. With Reduce motion on, it fades instead of growing.
+- [ ] **Folders from notes**: drag a card slowly over another: the top strip shows a line, the middle shows **Make Folder**, and the card you're dragging never offers to join itself. Is the top strip easy enough to hit when you mean to reorder? Is the draft name one you'd keep? Both cards fly to the new row, and one ⌘Z takes it all back.
+- [ ] **Paste on the board**: with no note open, ⌘V a screenshot: a new note opens with it. Drag a PNG from Finder and a picture from Safari onto the board: each makes a note.
+- [ ] **Full Screen paging**: ← and → move through the folder with no flicker, and stop at the ends. They do nothing while editing.
+- [ ] **Clean up pictures**: the count in Settings matches pictures you removed from notes; after Move to Trash they're in the Finder Trash, and every note's pictures still show.
 - [ ] **Quit mid-typing** (⌘Q right after typing): reopen, and the text is there.

@@ -133,6 +133,11 @@ final class BoardWindow: NSWindow {
     /// text view keeps what it was given first, whatever has the keyboard later.
     override var undoManager: UndoManager? { AppDelegate.board?.textUndo }
 
+    /// ⌘V with nothing that takes text in front: a new note with what's on
+    /// the clipboard. An open note, the search field and name fields paste
+    /// for themselves before this is asked.
+    @objc func paste(_ sender: Any?) { AppDelegate.board?.pasteAsNewNote() }
+
     @objc func undo(_ sender: Any?) { activeUndo?.undo() }
     @objc func redo(_ sender: Any?) { activeUndo?.redo() }
 
@@ -150,6 +155,8 @@ final class BoardWindow: NSWindow {
         case #selector(undo(_:)):
             item.title = activeUndo?.undoMenuItemTitle ?? "Undo"
             return activeUndo?.canUndo ?? false
+        case #selector(paste(_:)):
+            return AppDelegate.board?.canPasteAsNewNote ?? false
         case #selector(redo(_:)):
             item.title = activeUndo?.redoMenuItemTitle ?? "Redo"
             return activeUndo?.canRedo ?? false

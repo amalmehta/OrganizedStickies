@@ -40,6 +40,14 @@ final class Board {
     var dismissedStale: Set<Note.ID> = []
     var errorMessage: String?
     var renamingFolderID: Folder.ID?
+    /// A folder just made, whose name field is open: naming it is part of
+    /// making it, so ⌘Z takes back both in one step.
+    private var freshFolderID: Folder.ID?
+    /// The card being dragged, so it doesn't offer to make a folder with itself.
+    var draggingNoteID: Note.ID?
+    /// Pictures of notes moved to the Trash since launch. Undo can bring
+    /// those notes back, so Clean Up Pictures keeps their pictures.
+    private var keptPictures: Set<String> = []
     /// Ghost cards on their way to a folder after you accept a suggestion.
     private(set) var flights: [Flight] = []
     /// Counts notes landing in each folder, so its row can give a small bounce.
@@ -299,12 +307,57 @@ final class Board {
         fullScreenNoteID = nil
     }
 
+    /// Where the full-screen note sits in its folder: "3 of 12".
+    var fullScreenPosition: (index: Int, count: Int)? {
+        guard let id = fullScreenNoteID, let l = library.location(of: id) else { return nil }
+        return (l.note, library.folders[l.folder].notes.count)
+    }
+
+    /// ← and → in Full Screen: the previous or next note in the folder, in
+    /// board order. Returns false at either end.
+    @discardableResult
+    func stepFullScreen(by delta: Int) -> Bool {
+        guard let id = fullScreenNoteID, editingNoteID != id, let l = library.location(of: id) else { return false }
+        let notes = library.folders[l.folder].notes
+        let j = l.note + delta
+        guard notes.indices.contains(j) else { return false }
+        selectedNoteID = notes[j].id
+        fullScreenNoteID = notes[j].id
+        return true
+    }
+
+    /// ⌘V with no note open, or pictures and text dropped on the board: a new
+    /// note in this folder holding them, open so you can add a title.
+    @discardableResult
+    func newNote(images: [IncomingImage], text: String?) -> Bool {
+        var parts: [String] = []
+        if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { parts.append(PasteText.clean(text)) }
+        for image in images { if let (link, _) = addImage(image) { parts.append(link.markdown) } }
+        guard !parts.isEmpty else { return false }
+        newNote(text: parts.joined(separator: "\n"))
+        return true
+    }
+
+    /// Reads the clipboard into a new note (see above).
+    @discardableResult
+    func pasteAsNewNote(from pb: NSPasteboard = .general) -> Bool {
+        let incoming = IncomingImage.read(pb)
+        return newNote(images: incoming.images, text: incoming.text)
+    }
+
+    /// ⌘V makes a note only on the board itself: not while a note is open,
+    /// shown full screen, or a name is being typed.
+    var canPasteAsNewNote: Bool {
+        editingNoteID == nil && fullScreenNoteID == nil && renamingFolderID == nil && IncomingImage.canRead(.general)
+    }
+
     func delete(_ id: Note.ID) {
         if editingNoteID == id { editingNoteID = nil }
         if fullScreenNoteID == id { fullScreenNoteID = nil }
         saveTasks[id]?.cancel()
         let neighbor = neighbor(of: id)
         apply(library.persist(id))
+        keptPictures.formUnion(library.note(id)?.images.map(\.fileName) ?? [])
         let change = library.restoration(of: id)
         apply(library.trash(id))
         if let change { register(change, named: "Move to Trash") }
@@ -379,19 +432,82 @@ final class Board {
         endEditing()
         let (id, ops) = library.createFolder(named: "New Folder")
         apply(ops)
+        register(.removeFolder(id), named: "New Folder")
         selectedFolderID = id
         selectedNoteID = nil
         searchText = ""
         renamingFolderID = id
+        freshFolderID = id
     }
 
     func renameFolder(_ id: Folder.ID, to name: String) {
-        apply(library.renameFolder(id, to: name))
+        let old = library.folder(id)?.name
+        let ops = library.renameFolder(id, to: name)
+        apply(ops)
+        // Naming a folder you just made is part of making it.
+        if let old, !ops.isEmpty, freshFolderID != id { register(.renameFolder(id, to: old), named: "Rename Folder") }
+        freshFolderID = nil
         renamingFolderID = nil
         scheduleSort()
     }
 
-    func setColor(_ id: Folder.ID, _ color: FolderColor) { apply(library.setColor(id, color)) }
+    /// Esc in the name field: keep the name it had.
+    func cancelRename() {
+        renamingFolderID = nil
+        freshFolderID = nil
+    }
+
+    func setColor(_ id: Folder.ID, _ color: FolderColor) {
+        guard let old = library.folder(id)?.color else { return }
+        let ops = library.setColor(id, color)
+        apply(ops)
+        if !ops.isEmpty { register(.recolorFolder(id, old), named: "Change Color") }
+    }
+
+    /// Drop one card on the middle of another: a new folder holding both,
+    /// named from a word they share, with its name field open to change it.
+    func makeFolder(from dragged: Note.ID, onto target: Note.ID) {
+        draggingNoteID = nil
+        guard dragged != target, let a = library.note(target), let b = library.note(dragged) else { return }
+        endEditing()
+        let texts = [a.plainText, b.plainText]
+        // The rest of your notes say which shared words are rare enough to be a
+        // topic. Capped so a big library still names the folder at once.
+        let others = Array(library.allNotes.lazy.filter { $0.id != a.id && $0.id != b.id }.prefix(400).map(\.plainText))
+        let taken = library.folders.map(\.name)
+        Task { [weak self] in
+            let name = await Task.detached(priority: .userInitiated) {
+                FolderFinder.draftName(for: texts, among: others, avoiding: taken)
+            }.value
+            self?.makeFolder(named: name ?? "New Folder", with: [target, dragged])
+        }
+    }
+
+    /// A new folder with these notes in it, in this order, each card flying to
+    /// its row. One ⌘Z puts the notes back and removes the folder.
+    func makeFolder(named name: String, with notes: [Note.ID]) {
+        draggingNoteID = nil
+        let notes = notes.filter { library.note($0) != nil }
+        guard !notes.isEmpty else { return }
+        endEditing()
+        let (folderID, ops) = library.createFolder(named: name)
+        apply(ops)
+        guard let folderName = library.folder(folderID)?.name else { return }
+        renamingFolderID = folderID
+        freshFolderID = folderID
+        Task { [weak self] in
+            // Let the new row appear first, so the cards have somewhere to fly.
+            try? await Task.sleep(for: .milliseconds(120))
+            guard let self else { return }
+            for (i, note) in notes.enumerated() { fly(note, to: folderName, delay: Double(i) * 0.04) }
+            undoGroup(named: "Make Folder") {
+                register(.removeFolder(folderID), named: "Make Folder")
+                for (i, note) in notes.enumerated() { move(note, to: folderID, at: i, undoName: "Make Folder") }
+            }
+            // Registering the moves ended "just made"; the name field is still open.
+            if renamingFolderID == folderID { freshFolderID = folderID }
+        }
+    }
 
     func deleteFolder(_ id: Folder.ID) {
         endEditing()
@@ -414,6 +530,8 @@ final class Board {
     // MARK: Undo
 
     private func register(_ change: LibraryChange, named name: String) {
+        // Any other step ends "just made": renaming after it is its own step.
+        if case .removeFolder = change {} else { freshFolderID = nil }
         boardUndo.registerUndo(withTarget: self) { $0.perform(change) }
         boardUndo.setActionName(name)
     }
@@ -444,8 +562,9 @@ final class Board {
             saveTasks[id]?.cancel()
             saveTasks[id] = nil
             if selectedNoteID == id { next = neighbor(of: id) }
-        case .removeFolder, .restoreFolder:
-            break
+        case .removeFolder, .restoreFolder, .renameFolder, .recolorFolder:
+            renamingFolderID = nil
+            freshFolderID = nil
         }
         guard let (reverse, ops) = library.apply(change) else {
             report("Couldn't undo that: the note or folder is no longer here.")
@@ -611,6 +730,34 @@ final class Board {
     /// ticks up as each one lands.
     func shownCount(_ folder: Folder) -> Int {
         folder.notes.count - flights.filter { $0.folder == folder.name }.count
+    }
+
+    // MARK: Pictures no note uses
+
+    /// Pictures in `.images` that no note links to, and their total size. Waits
+    /// for queued writes, so a picture pasted a moment ago counts as used.
+    func unusedPictures() async -> (names: [String], bytes: Int) {
+        flush()
+        await withCheckedContinuation { jobs.yield(.barrier($0)) }
+        let root = root, texts = library.allNotes.map(\.text), keep = keptPictures
+        return await Task.detached(priority: .userInitiated) {
+            let files = NoteDisk.imageFiles(root: root)
+            let unused = NoteImages.unused(files: files.map(\.name), linkedFrom: texts, keep: keep)
+            let set = Set(unused)
+            return (unused, files.filter { set.contains($0.name) }.reduce(0) { $0 + $1.bytes })
+        }.value
+    }
+
+    /// Sends pictures no note uses to the Trash, working them out again
+    /// first. Closes the open note, whose typing undo could bring a removed
+    /// picture back. Returns how many went.
+    func cleanUpPictures() async -> Int {
+        endEditing()
+        let (names, _) = await unusedPictures()
+        guard !names.isEmpty else { return 0 }
+        apply([.trashImages(names)])
+        await withCheckedContinuation { jobs.yield(.barrier($0)) }
+        return names.count
     }
 
     // MARK: Import and samples

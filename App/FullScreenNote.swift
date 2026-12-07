@@ -52,6 +52,9 @@ struct FullScreenNote: View {
             board.beginEditing(note.id)
             return .handled
         }
+        // ← and → page through the folder's notes, in board order, while reading.
+        .onKeyPress(.leftArrow) { !isEditing && board.stepFullScreen(by: -1) ? .handled : .ignored }
+        .onKeyPress(.rightArrow) { !isEditing && board.stepFullScreen(by: 1) ? .handled : .ignored }
         .onAppear { focused = true }
         // Back from editing: Esc and Return work again straight away.
         .onChange(of: isEditing) { _, editing in if !editing { focused = true } }
@@ -119,6 +122,26 @@ struct FullScreenNote: View {
 
     private var controls: some View {
         HStack(spacing: 8) {
+            if !isEditing, let place = board.fullScreenPosition, place.count > 1 {
+                HStack(spacing: 2) {
+                    Button { board.stepFullScreen(by: -1) } label: { Label("Previous Note", systemImage: "chevron.left").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                        .disabled(place.index == 0)
+                        .help("Previous note in \(folder.name) (←)")
+                        .accessibilityIdentifier("fullScreenPrevious")
+                    Text("\(place.index + 1) of \(place.count)")
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(Theme.quiet)
+                        .frame(minWidth: 54)
+                        .accessibilityIdentifier("fullScreenPlace")
+                    Button { board.stepFullScreen(by: 1) } label: { Label("Next Note", systemImage: "chevron.right").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                        .disabled(place.index + 1 >= place.count)
+                        .help("Next note in \(folder.name) (→)")
+                        .accessibilityIdentifier("fullScreenNext")
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .padding(.trailing, 6)
+            }
             if isEditing {
                 Button { board.endEditing() } label: { Label("Done", systemImage: "checkmark") }
                     .help("Stop editing (Esc)")

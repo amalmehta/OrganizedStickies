@@ -104,6 +104,28 @@ public struct FolderFinder: Sendable {
         return out
     }
 
+    /// A draft name for a folder you make by dropping notes on each other: a
+    /// word every one of `group` uses that's rare in `others` (the rest of your
+    /// notes), written as the notes write it. Nil when they share no word worth
+    /// naming a folder after, or every such name is taken. Words only, no
+    /// meaning model, so it's quick enough to run as you drop.
+    public static func draftName(for group: [String], among others: [String], avoiding taken: [String] = []) -> String? {
+        let group = group.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard group.count >= 2 else { return nil }
+        let terms = TextAnalysis.terms(for: group + others)
+        let idf = IDF(documents: terms)
+        let finder = FolderFinder(embedder: nil)
+        let indexes = Array(group.indices)
+        // Only words in every note: "shared" means all of them, not most.
+        let everywhere = indexes.map { Set(terms[$0]) }.reduce(Set(terms[0])) { $0.intersection($1) }
+        let ranked = finder.rankTerms(indexes, terms: terms, idf: idf).filter { everywhere.contains($0) && !notNames.contains($0) }
+        let nouns = TextAnalysis.nounTerms(group)
+        let used = Set(taken.map { $0.lowercased() } + [Library.inboxName.lowercased(), Library.archiveName.lowercased()])
+        return (ranked.filter(nouns.contains) + ranked.filter { !nouns.contains($0) })
+            .lazy.map { finder.displayForm($0, in: group) }
+            .first { !used.contains($0.lowercased()) }
+    }
+
     /// How alike every pair of these notes is (0 = nothing in common).
     public func similarities(_ texts: [String]) -> [[Double]] {
         let terms = TextAnalysis.terms(for: texts)

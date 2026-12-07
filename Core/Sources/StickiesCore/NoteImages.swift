@@ -99,6 +99,15 @@ public enum NoteImages {
 
     public static func images(in text: String) -> [NoteImage] { matches(in: text).map(\.image) }
 
+    /// Picture files that none of `texts` links to, in name order. `keep` are
+    /// files to hold on to anyway (pictures of notes that undo can bring back).
+    public static func unused(files: [String], linkedFrom texts: [String], keep: Set<String> = []) -> [String] {
+        // The Mac's disk ignores case, so "A.png" and "a.png" are one file.
+        var linked = Set(keep.map { $0.lowercased() })
+        for t in texts where contains(t) { for image in images(in: t) { linked.insert(image.fileName.lowercased()) } }
+        return files.filter { !linked.contains($0.lowercased()) }.sorted()
+    }
+
     /// A fresh file name that sorts by when it was added: "2026-11-30-101203-a1b2c3.png".
     public static func newFileName(ext: String, now: Date = .now) -> String {
         let f = DateFormatter()

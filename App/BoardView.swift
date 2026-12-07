@@ -48,21 +48,23 @@ struct BoardView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: board.showsImportPanel)
-        .dropDestination(for: String.self) { items, _ in
-            // Notes dropped on empty board space go to the end of this folder;
-            // text dragged in from another app becomes a new note.
-            var handled = false
-            for item in items {
-                if let id = NoteDragID.parse(item) {
-                    board.move(id, to: folder.id, at: folder.notes.count)
-                    handled = true
-                } else if !item.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    board.newNote(text: item)
-                    board.endEditing()
-                    handled = true
+        .onDrop(of: [.fileURL, .image, .plainText], isTargeted: nil) { providers in
+            // Notes dropped on empty board space go to the end of this folder.
+            // Pictures and text dragged in from Finder or another app become
+            // a new note, open so you can give it a title.
+            // Item providers aren't Sendable, but these are only read on the main actor.
+            nonisolated(unsafe) let providers = providers
+            Task { @MainActor in
+                let dropped = await DropReader.incoming(providers)
+                board.draggingNoteID = nil
+                for id in dropped.noteIDs { board.move(id, to: folder.id, at: board.selectedFolder?.notes.count) }
+                if !dropped.images.isEmpty || dropped.text != nil {
+                    board.newNote(images: dropped.images, text: dropped.text)
+                    // Text alone is finished; a picture usually wants a title.
+                    if dropped.images.isEmpty { board.endEditing() }
                 }
             }
-            return handled
+            return true
         }
     }
 

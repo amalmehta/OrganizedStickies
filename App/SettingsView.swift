@@ -35,6 +35,7 @@ private struct GeneralSettings: View {
                     .font(.caption)
                     .foregroundStyle(Theme.quiet)
             }
+            PictureCleanup()
             Section {
                 Picker("Text size", selection: $textSize) {
                     ForEach(TextSize.allCases) { Text($0.label).tag($0) }
@@ -51,7 +52,53 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 380)
+        .frame(height: 520)
+    }
+}
+
+/// Pictures stay in `.images` after you take them out of a note or trash the
+/// note, so undo can bring them back. This sends the ones nothing links to
+/// any more to the Trash.
+private struct PictureCleanup: View {
+    @Environment(Board.self) private var board
+    @State private var unused: (names: [String], bytes: Int)?
+    @State private var confirming = false
+    @State private var result: String?
+
+    var body: some View {
+        Section {
+            LabeledContent("Pictures no note uses") {
+                HStack(spacing: 8) {
+                    if let unused {
+                        Text(unused.names.isEmpty ? "None" : "\(unused.names.count) · \(ByteCountFormatter.string(fromByteCount: Int64(unused.bytes), countStyle: .file))")
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.quiet)
+                            .accessibilityIdentifier("unusedPictures")
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button("Move to Trash…") { confirming = true }
+                        .disabled(unused?.names.isEmpty ?? true)
+                        .accessibilityIdentifier("cleanUpPictures")
+                }
+            }
+            Text(result ?? "A picture stays in the hidden .images folder after you take it out of a note, so undo can bring it back. This moves the ones no note links to into the Trash, where you can still get them back. Pictures of notes you've trashed since opening the app are kept, so undo still works.")
+                .font(.caption)
+                .foregroundStyle(Theme.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task { unused = await board.unusedPictures() }
+        .confirmationDialog("Move \(unused?.names.count ?? 0) unused \((unused?.names.count ?? 0) == 1 ? "picture" : "pictures") to the Trash?", isPresented: $confirming) {
+            Button("Move to Trash", role: .destructive) {
+                Task {
+                    let n = await board.cleanUpPictures()
+                    result = "Moved \(n) \(n == 1 ? "picture" : "pictures") to the Trash. Empty the Trash to free the space."
+                    unused = await board.unusedPictures()
+                }
+            }
+        } message: {
+            Text("No note links to them. Any note you have open is closed first, so its typing can't be undone to bring one back.")
+        }
     }
 }
 

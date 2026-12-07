@@ -57,6 +57,11 @@ public actor NoteDisk {
         case let .copyImage(file, source):
             let target = try imageURL(file)
             if !fm.fileExists(atPath: target.path) { try fm.copyItem(at: source, to: target) }
+        case let .trashImages(files):
+            for file in files {
+                let u = try imageURL(file)
+                if fm.fileExists(atPath: u.path) { _ = try trash(u) }
+            }
         case let .rename(folder, from, to):
             guard from != to else { return }
             try moveItem(url(folder, from), url(folder, to))
@@ -87,6 +92,18 @@ public actor NoteDisk {
             let enc = JSONEncoder()
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
             try enc.encode(index).write(to: root.appendingPathComponent(LibraryIndex.fileName), options: .atomic)
+        }
+    }
+
+    /// Every picture file in `.images`, with its size in bytes. Reads the disk,
+    /// so call it off the main thread.
+    public nonisolated static func imageFiles(root: URL) -> [(name: String, bytes: Int)] {
+        let dir = root.appendingPathComponent(NoteImages.folderName, isDirectory: true)
+        let urls = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])) ?? []
+        return urls.compactMap { u in
+            let values = try? u.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard values?.isRegularFile == true, NoteImages.isSafeFileName(u.lastPathComponent) else { return nil }
+            return (u.lastPathComponent, values?.fileSize ?? 0)
         }
     }
 

@@ -1,5 +1,6 @@
 import SwiftUI
 import StickiesCore
+import UniformTypeIdentifiers
 
 struct StickyCard: View {
     @Environment(Board.self) private var board
@@ -9,7 +10,8 @@ struct StickyCard: View {
     var showFolder = false
     /// Called after notes are dropped onto this card (they now sit before it).
     var onDropBefore: ([Note.ID]) -> Void = { _ in }
-    @State private var isTargeted = false
+    /// While a card is dragged over this one: what letting go would do.
+    @State private var dropZone: CardDropZone?
     @State private var hovering = false
     /// What the open editor's text and pictures need.
     @State private var editorHeight: CGFloat = 0
@@ -47,8 +49,19 @@ struct StickyCard: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isSelected || isTargeted ? Theme.accent : Theme.hairline, lineWidth: isSelected || isTargeted ? 2 : 1)
+                .strokeBorder(isSelected || dropZone == .folder ? Theme.accent : Theme.hairline, lineWidth: isSelected || dropZone == .folder ? 2 : 1)
         }
+        .overlay { if dropZone == .folder { makeFolderBadge.transition(.opacity) } }
+        .overlay(alignment: .top) {
+            // Dropped here, the note goes before this one: a line in the gap above.
+            if dropZone == .before {
+                Capsule().fill(Theme.accent).frame(height: 3).offset(y: -BoardView.spacing / 2 - 1.5)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .scaleEffect(dropZone == .folder ? 1.02 : 1)
+        .animation(.easeOut(duration: 0.15), value: dropZone)
         .contentShape(RoundedRectangle(cornerRadius: 10))
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovering = h } }
         .onTapGesture {
@@ -56,12 +69,7 @@ struct StickyCard: View {
             board.beginEditing(note.id)
         }
         .modifier(DraggableUnlessEditing(id: note.id, isEditing: isEditing, title: note.title, color: folder.color))
-        .dropDestination(for: String.self) { items, _ in
-            let ids = items.compactMap(NoteDragID.parse)
-            for id in ids { board.reorder(id, before: note.id) }
-            onDropBefore(ids)
-            return !ids.isEmpty
-        } isTargeted: { isTargeted = $0 }
+        .onDrop(of: [.plainText], delegate: CardDropDelegate(noteID: note.id, board: board, zone: $dropZone, onDropBefore: onDropBefore))
         .contextMenu { menu }
         // One VoiceOver element per card; its buttons become named actions
         // (fewer swipes, and a small accessibility tree with many cards).
@@ -78,6 +86,7 @@ struct StickyCard: View {
             if folder.kind != .archive { Button("Archive") { board.archive(note.id) } }
             if !isWhole { Button("Show whole note") { board.setCardHeight(note.id, Note.wholeNote) } }
             if note.cardHeight != nil { Button("Shrink note") { board.setCardHeight(note.id, nil) } }
+            Button("Move to new folder") { board.makeFolder(named: "New Folder", with: [note.id]) }
             Button("Move to Trash") { board.delete(note.id) }
         }
         .accessibilityIdentifier("note-\(note.title)")
@@ -86,6 +95,20 @@ struct StickyCard: View {
     }
 
     // MARK: Parts
+
+    /// What letting go over the middle of this card does.
+    private var makeFolderBadge: some View {
+        Label("Make Folder", systemImage: "folder.badge.plus")
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(.regularMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder(Theme.accent.opacity(0.6)) }
+            .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 
     private var editor: some View {
         NoteEditor(
@@ -272,6 +295,8 @@ struct StickyCard: View {
             ForEach(board.library.folders.filter { $0.id != folder.id }) { f in
                 Button(f.name) { board.move(note.id, to: f.id) }
             }
+            Divider()
+            Button("New Folder") { board.makeFolder(named: "New Folder", with: [note.id]) }
         }
         if folder.kind != .archive {
             Button("Archive") { board.archive(note.id) }
@@ -310,7 +335,10 @@ struct StickyCard: View {
 }
 
 /// Cards drag as "note:<uuid>" — but not while you're selecting text in one.
+/// The board notes which card is moving, so that card doesn't offer to make
+/// a folder with itself.
 private struct DraggableUnlessEditing: ViewModifier {
+    @Environment(Board.self) private var board
     let id: Note.ID
     let isEditing: Bool
     let title: String
@@ -320,7 +348,10 @@ private struct DraggableUnlessEditing: ViewModifier {
         if isEditing {
             content
         } else {
-            content.draggable(NoteDragID.string(id)) {
+            content.onDrag {
+                board.draggingNoteID = id
+                return NSItemProvider(object: NoteDragID.string(id) as NSString)
+            } preview: {
                 Text(title.isEmpty ? "Untitled" : title)
                     .font(.system(size: 13, weight: .semibold, design: .serif))
                     .padding(10)
@@ -444,5 +475,125 @@ enum CardHeight {
         if let custom = note.cardHeight { content = min(content, custom * scale) }
         let footer = hasFooterNote ? 56.0 : 18.0
         return content + (28 + 10 + footer) * scale
+    }
+}
+
+/// Where on a card a dragged note would land.
+enum CardDropZone: Equatable {
+    /// The top strip: the note goes before this one (reorder or move here).
+    case before
+    /// The middle: a new folder with both notes.
+    case folder
+
+    /// The top quarter of the card, between 18 and 34 points, reorders; the
+    /// rest makes a folder. A thin strip keeps the new gesture easy to hit.
+    static func at(y: CGFloat, height: CGFloat) -> CardDropZone {
+        y < max(18, min(34, height * 0.25)) ? .before : .folder
+    }
+}
+
+/// A card as a drop target. Notes dropped on its middle make a folder with
+/// it; on its top strip, they go before it. Text from another app makes a
+/// new note, as it does on the board.
+struct CardDropDelegate: DropDelegate {
+    let noteID: Note.ID
+    let board: Board
+    @Binding var zone: CardDropZone?
+    let onDropBefore: ([Note.ID]) -> Void
+
+    private func zone(for info: DropInfo) -> CardDropZone? {
+        // Over its own card, a note has nothing to join.
+        guard board.draggingNoteID != noteID else { return nil }
+        let height = board.frames.cards[noteID]?.height ?? 120
+        // Text from another app isn't a note: it can only go before.
+        guard board.draggingNoteID != nil else { return .before }
+        return CardDropZone.at(y: info.location.y, height: height)
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText]) }
+
+    func dropEntered(info: DropInfo) { zone = zone(for: info) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let z = zone(for: info)
+        if zone != z { zone = z }
+        return DropProposal(operation: z == nil ? .forbidden : .move)
+    }
+
+    func dropExited(info: DropInfo) { zone = nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let landed = zone(for: info)
+        zone = nil
+        guard let landed else { return false }
+        let providers = info.itemProviders(for: [.plainText])
+        let board = board, noteID = noteID, onDropBefore = onDropBefore
+        Task { @MainActor in
+            let strings = await DropReader.strings(providers)
+            let ids = strings.compactMap(NoteDragID.parse)
+            board.draggingNoteID = nil
+            if ids.isEmpty {
+                for text in strings where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    board.newNote(text: text)
+                    board.endEditing()
+                }
+            } else if landed == .folder, ids.count == 1, ids[0] != noteID {
+                board.makeFolder(from: ids[0], onto: noteID)
+            } else {
+                for id in ids { board.reorder(id, before: noteID) }
+                onDropBefore(ids)
+            }
+        }
+        return true
+    }
+}
+
+/// Reads what was dropped: note IDs and text, picture files, picture data.
+@MainActor enum DropReader {
+    static func strings(_ providers: [NSItemProvider]) async -> [String] {
+        var out: [String] = []
+        for p in providers where p.canLoadObject(ofClass: String.self) {
+            if let s = await withCheckedContinuation({ (c: CheckedContinuation<String?, Never>) in
+                _ = p.loadObject(ofClass: String.self) { s, _ in c.resume(returning: s) }
+            }) { out.append(s) }
+        }
+        return out
+    }
+
+    /// Pictures first (files, then data), else text, for a new note.
+    static func incoming(_ providers: [NSItemProvider]) async -> (noteIDs: [Note.ID], images: [IncomingImage], text: String?) {
+        var images: [IncomingImage] = []
+        var texts: [String] = []
+        var ids: [Note.ID] = []
+        for p in providers {
+            if p.canLoadObject(ofClass: URL.self), p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+               let url = await withCheckedContinuation({ (c: CheckedContinuation<URL?, Never>) in
+                   _ = p.loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) }
+               }), url.isFileURL {
+                if IncomingImage.fileExtensions.contains(url.pathExtension.lowercased()) { images.append(.file(url)) }
+                continue
+            }
+            if let (type, ext) = [(UTType.png, "png"), (.jpeg, "jpg"), (.heic, "heic"), (.gif, "gif")]
+                .first(where: { p.hasItemConformingToTypeIdentifier($0.0.identifier) }),
+               let data = await loadData(p, type) {
+                images.append(.data(data, ext: ext))
+                continue
+            }
+            if p.hasItemConformingToTypeIdentifier(UTType.tiff.identifier), let data = await loadData(p, .tiff) {
+                images.append(.tiff(data))
+                continue
+            }
+            for s in await strings([p]) {
+                if let id = NoteDragID.parse(s) { ids.append(id) } else { texts.append(s) }
+            }
+        }
+        let text = texts.isEmpty ? nil : texts.joined(separator: "\n\n")
+        return (ids, images, text)
+    }
+
+    private static func loadData(_ p: NSItemProvider, _ type: UTType) async -> Data? {
+        await withCheckedContinuation { (c: CheckedContinuation<Data?, Never>) in
+            _ = p.loadDataRepresentation(forTypeIdentifier: type.identifier) { d, _ in c.resume(returning: d) }
+        }
     }
 }

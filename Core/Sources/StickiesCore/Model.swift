@@ -98,6 +98,8 @@ public enum DiskOp: Sendable, Equatable {
     /// Put a picture in the hidden `.images` folder: its bytes, or a copy of a file.
     case writeImage(file: String, data: Data)
     case copyImage(file: String, from: URL)
+    /// Send pictures no note links to any more to the Trash (Clean Up Pictures).
+    case trashImages([String])
     case rename(folder: String, from: String, to: String)
     case move(from: String, to: String, file: String, newFile: String)
     case trashNote(folder: String, file: String)
